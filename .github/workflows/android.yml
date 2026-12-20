@@ -1,8 +1,10 @@
+
 name: Build Last Shelter Android APK
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -10,11 +12,12 @@ permissions:
 
 jobs:
   build:
+    name: Build Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
       - name: Setup Java 17
@@ -26,7 +29,7 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install Android SDK packages
+      - name: Install Android SDK Packages
         run: |
           sdkmanager \
             "platform-tools" \
@@ -61,9 +64,32 @@ jobs:
           export_debug: true
           cache: true
 
-      - name: Upload APK
+      - name: Prepare APK
+        run: |
+          mkdir -p build
+
+          APK_PATH="$(find "$HOME/.local/share/godot/builds" "$GITHUB_WORKSPACE" \
+            -type f -iname '*.apk' \
+            -not -path "$GITHUB_WORKSPACE/build/*" \
+            -print -quit 2>/dev/null || true)"
+
+          if [ -z "$APK_PATH" ]; then
+            echo "ERROR: APK tidak ditemukan!"
+            echo "Memeriksa folder export Godot:"
+            find "$HOME/.local/share/godot" -type f -iname '*.apk' 2>/dev/null || true
+            exit 1
+          fi
+
+          echo "APK ditemukan: $APK_PATH"
+          cp "$APK_PATH" build/LastShelter.apk
+
+          echo "Hasil APK:"
+          ls -lh build/LastShelter.apk
+
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: LastShelter-Android-APK
-          path: build/*.apk
+          path: build/LastShelter.apk
           if-no-files-found: error
+          retention-days: 14
