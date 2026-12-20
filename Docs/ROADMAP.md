@@ -1,21 +1,21 @@
 # Roadmap
 
-## MVP saat ini
-- [x] World 2D dan shelter
-- [x] Player movement desktop/touch
+## MVP
+- [x] World survival 2D dan shelter
+- [x] Kontrol keyboard dan sentuh
 - [x] Zombie chase dan damage
 - [x] Melee combat
-- [x] Loot dan inventory dasar
+- [x] Loot dan inventory
 - [x] Hunger, thirst, stamina, HP
 - [x] Shelter healing
-- [x] Android GitHub Actions APK workflow
+- [x] GitHub Actions Android APK
 
-## Pengembangan berikutnya
+## Berikutnya
 - [ ] Save/load lokal
 - [ ] Crafting dan resep
 - [ ] Bangun/perkuat shelter
 - [ ] Senjata jarak jauh dan amunisi
-- [ ] Siklus siang/malam dengan efek visual
-- [ ] Peta area dan biome tambahan
-- [ ] Quest, NPC, dan boss
-- [ ] Audio, animasi sprite, dan menu pengaturan
+- [ ] Siklus siang/malam
+- [ ] Peta/biome tambahan
+- [ ] Quest, NPC, boss
+- [ ] Audio dan sprite animasi

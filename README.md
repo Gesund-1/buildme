@@ -1,42 +1,29 @@
-# Last Shelter: Survival — Godot Edition
+# Last Shelter: Survival (Godot 4.3)
 
-Game survival zombie 2D offline untuk Android dan desktop. Proyek ini dibuat ulang menggunakan **Godot 4.5**, bukan Unity.
+Game survival zombie 2D offline. Proyek menggunakan Godot 4.3 dan GitHub Actions untuk membangun APK Android.
 
-## Fitur prototype yang sudah tersedia
-- Dunia survival 2D dengan shelter, jalan rusak, pepohonan, dan barang loot.
-- Karakter bergerak dengan WASD / tombol panah atau D-pad layar.
+## Fitur MVP
+- Gerak karakter dengan WASD/panah dan tombol sentuh.
 - Zombie mengejar dan menyerang pemain.
-- Serangan jarak dekat, loot dari zombie, dan pengumpulan barang.
+- Serangan jarak dekat.
+- Loot kayu, makanan, air, dan scrap.
 - Status HP, lapar, haus, stamina.
-- Inventory: wood, food, water, scrap.
-- Makan/minum dan pemulihan HP saat berada di shelter.
-- Kontrol sentuh Android: arah, ATTACK, PICK UP, BAG, EAT/DRINK.
-- Offline, tidak memakai API, akun, iklan, atau aset eksternal.
+- Inventory, makan/minum, zona shelter untuk pemulihan HP.
+- Tidak membutuhkan API, akun, internet, atau aset eksternal saat bermain.
 
-## Build APK otomatis di GitHub
-Workflow sudah tersedia di `.github/workflows/android.yml`.
+## Build APK lewat GitHub Actions
+1. Ekstrak ZIP ke folder proyek.
+2. Push semua isi folder ke repository `Gesund-1/buildme` pada branch `main`.
+3. Buka tab Actions.
+4. Jalankan workflow **Build Last Shelter Android APK**.
+5. Setelah sukses, unduh artifact **LastShelter-Android-APK**.
+6. Ekstrak artifact lalu instal APK di Android.
 
-1. Buat repository GitHub kosong, misalnya `Gesund-1/buildme`.
-2. Ekstrak ZIP ini. Pastikan `project.godot`, `Main.tscn`, `Scripts/`, `export_presets.cfg`, dan `.github/` berada di root repository.
-3. Push seluruh file ke branch `main`.
-4. Buka tab **Actions**. Workflow **Build Last Shelter Android APK** berjalan otomatis.
-5. Buka hasil run yang berhasil, lalu unduh artifact **LastShelter-Android-APK**.
-6. Ekstrak artifact dan instal `LastShelter-debug.apk` di Android.
-
-Tidak membutuhkan `UNITY_LICENSE`, `UNITY_EMAIL`, `UNITY_PASSWORD`, Unity Hub, atau secret khusus.
-
-## Build lokal
-Buka folder proyek melalui Godot 4.5. Untuk export Android lokal, pasang Android SDK/JDK dan export templates Android yang cocok dengan versi editor. Di CI, image Godot CI menyediakan toolchain/template untuk proses export.
+Tidak membutuhkan Unity License atau secret Unity.
 
 ## Kontrol
-| Aksi | Desktop | Android |
-|---|---|---|
-| Bergerak | WASD / panah | D-pad |
-| Serang | Space | ATTACK |
-| Ambil barang | E | PICK UP |
-| Inventory | I | BAG |
-| Makan/minum | F | EAT / DRINK |
-| Restart setelah kalah | R | Tutup dan buka kembali game |
+- Desktop: WASD/panah untuk bergerak, Space menyerang, E mengambil loot, I membuka tas, F makan/minum.
+- Android: D-pad, ATTACK, PICK UP, BAG, dan EAT/DRINK.
 
 ## Catatan
-Ini adalah **MVP playable**, bukan game komersial final. Sistem inti survival sudah dibuat; fitur lanjutan seperti crafting, bangunan shelter, senjata jarak jauh, quest, save/load, variasi biome, dan boss dapat ditambahkan pada iterasi berikutnya.
+Ini adalah MVP playable berbasis bentuk/geometri 2D, bukan remake komersial penuh Last Shelter: Survival. Fitur lanjutan seperti crafting, bangun shelter, senjata jarak jauh, quest, save/load, NPC, boss, sprite art dan audio belum termasuk.
