@@ -1,0 +1,1 @@
+Bootstrap.unity is generated automatically by Assets/_Project/Scripts/Editor/BuildProject.cs during the first editor build. Open Unity and use Last Shelter > Build Android APK or let GitHub Actions generate it.
