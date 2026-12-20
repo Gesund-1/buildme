@@ -1,5 +1,5 @@
 
-name: Build Android APK
+name: Build Unity Android APK
 
 on:
   push:
@@ -12,38 +12,32 @@ permissions:
 
 jobs:
   build:
+    name: Build Android APK
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout source
+      - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Setup JDK 17
-        uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: '17'
+          lfs: true
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
-
-      - name: Install Android SDK packages
-        run: |
-          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
-          yes | sdkmanager --licenses
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Build Unity Project
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
-          gradle-version: '8.7'
-
-      - name: Build Debug APK
-        run: gradle --no-daemon assembleDebug
+          targetPlatform: Android
+          unityVersion: 6000.0.35f1
+          buildsPath: build
+          buildName: LastShelter
+          androidAppBundle: false
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Mini-AI-Belajar-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: LastShelter-Android-APK
+          path: build/Android/*.apk
           if-no-files-found: error
           retention-days: 14
