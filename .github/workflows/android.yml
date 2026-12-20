@@ -1,10 +1,8 @@
-
-name: Build Unity Android APK
+name: Build Last Shelter Android APK
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -12,32 +10,23 @@ permissions:
 
 jobs:
   build:
-    name: Build Android APK
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          lfs: true
 
-      - name: Build Unity Project
-        uses: game-ci/unity-builder@v4
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      - name: Build APK with Godot
+        uses: firebelley/godot-export@v6
         with:
-          targetPlatform: Android
-          unityVersion: 6000.0.35f1
-          buildsPath: build
-          buildName: LastShelter
-          androidAppBundle: false
+          godot_version: 4.3.0
+          godot_export_type: release
+          export_preset: Android
+          project_path: .
+          output_path: build/LastShelter.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: LastShelter-Android-APK
-          path: build/Android/*.apk
-          if-no-files-found: error
-          retention-days: 14
+          path: build/LastShelter.apk
