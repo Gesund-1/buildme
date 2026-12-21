@@ -1,25 +1,23 @@
-# My Convert
+# MyConvert
 
-Android Kotlin app for offline batch media conversion with FFmpegKit maintained Android fork.
+Android Kotlin batch media converter starter.
 
-## Features in this starter
-- Select source folder and output folder using Android Storage Access Framework.
-- Batch filter by extension or process supported media files in source folder.
-- MP4/MKV video encoding, MP3/WAV/AAC audio output, GIF, CRF compression, resolution and audio bitrate controls.
-- Sequential batch jobs; original inputs are preserved.
-- GitHub Actions workflow at `.github/workflows/android.yml` builds debug APK and uploads it as an artifact.
+## Target ABIs
+- `armeabi-v7a` (ARM 32-bit)
+- `arm64-v8a` (ARM 64-bit)
+
+## Included
+- Source/output folder picker via Android Storage Access Framework.
+- Batch processing filtered by extension or broad media set.
+- MP4, MKV, MP3, WAV, AAC, GIF and compression profiles.
+- Video CRF, resolution, audio bitrate.
+- Sequential conversion; source files preserved.
+- GitHub Actions build and ABI listing check.
 
 ## Build
-Open with Android Studio or run:
-```bash
-gradle assembleDebug
-```
-GitHub Actions workflow uses Gradle installed on runner.
+Workflow: `.github/workflows/android.yml`
+Local: `gradle assembleDebug`
 
-Dependency: `dev.ffmpegkit-maintained:ffmpeg-kit-full:8.1.9` (community maintained FFmpegKit continuation; see project license before distributing).
+FFmpeg dependency: `io.github.jamaismagic.ffmpeg:ffmpeg-kit-lts-16kb:6.1.7`
 
-## Important
-- This is a starter project, not yet fully QA-tested on physical Android devices.
-- SAF source folder scans only immediate child files (not recursive subfolders).
-- Android processing requires sufficient cache space for copied inputs and outputs.
-- A conversion profile's codec availability depends on the bundled FFmpeg build.
+This starter is not device-QA tested yet. CI verifies native ABI entries in the resulting APK; test on a 32-bit and a 64-bit device before treating compatibility as confirmed. Retain FFmpegKit LGPL notices and comply with bundled licenses.
