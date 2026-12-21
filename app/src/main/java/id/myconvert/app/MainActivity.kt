@@ -43,43 +43,113 @@ class MainActivity : Activity() {
     }
 
     private fun buildUi() {
+        showHome()
+    }
+
+    private fun showHome() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(190, 190, 190))
-            setPadding(dp(16), dp(12), dp(16), dp(12))
+            setBackgroundColor(Color.rgb(238, 238, 238))
+            setPadding(dp(16), dp(14), dp(16), dp(14))
         }
-        val header = TextView(this).apply {
-            text = "MY CONVERT\\nFFmpeg Toolkit"
-            textSize = 23f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            setBackgroundColor(Color.rgb(28, 48, 75)); setPadding(dp(10), dp(18), dp(10), dp(18))
+        val sheet = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.WHITE)
+            setPadding(dp(18), dp(18), dp(18), dp(22))
         }
-        root.addView(header)
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.WHITE)
-            setPadding(dp(14), dp(14), dp(14), dp(14))
-        }
-        val scroller = ScrollView(this)
-        scroller.addView(card)
-        root.addView(scroller, LinearLayout.LayoutParams(-1, 0, 1f))
+        val scroll = ScrollView(this).apply { addView(sheet) }
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        card.addView(section("SUMBER & TUJUAN"))
-        val pickSourceBtn = button("Pilih folder sumber")
-        card.addView(pickSourceBtn)
+        val logo = TextView(this).apply {
+            text = "MyConvert"
+            textSize = 30f; setTextColor(Color.BLACK); gravity = Gravity.CENTER
+            setPadding(dp(8), dp(18), dp(8), dp(8))
+        }
+        sheet.addView(logo)
+        val desc = TextView(this).apply {
+            text = "Konversi dan kompres media dengan FFmpeg"
+            textSize = 14f; setTextColor(Color.DKGRAY); gravity = Gravity.CENTER
+            setPadding(dp(8), 0, dp(8), dp(24))
+        }
+        sheet.addView(desc)
+        sheet.addView(separator())
+        sheet.addView(section("FFMPEG"))
+        sheet.addView(homeTile("Video to Video", "Ubah format video", 0))
+        sheet.addView(homeTile("Video to Audio", "Ekstrak audio dari video", 3))
+        sheet.addView(homeTile("Compress Video", "Kompres ukuran video", 8))
+        sheet.addView(homeTile("Coming Soon", "Fitur berikutnya", -1).apply { isEnabled = false })
+        sheet.addView(separator())
+        val note = label("File hasil disimpan sebagai salinan baru. File sumber tetap aman.")
+        note.gravity = Gravity.CENTER
+        sheet.addView(note)
+        setContentView(root)
+    }
+
+    private fun homeTile(title: String, subtitle: String, preset: Int): LinearLayout {
+        val tile = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.WHITE)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+        val titleView = TextView(this).apply {
+            text = title; textSize = 19f; setTextColor(Color.BLACK)
+            gravity = Gravity.CENTER; setPadding(dp(8), dp(12), dp(8), dp(8))
+        }
+        val subView = TextView(this).apply {
+            text = subtitle; textSize = 13f; setTextColor(Color.DKGRAY)
+            gravity = Gravity.CENTER; setPadding(dp(8), 0, dp(8), dp(12))
+        }
+        tile.addView(titleView); tile.addView(subView)
+        tile.background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(Color.WHITE); setStroke(dp(1), Color.BLACK)
+        }
+        tile.setOnClickListener { if (preset >= 0) showConverter(preset) }
+        val params = LinearLayout.LayoutParams(-1, dp(108))
+        params.setMargins(0, dp(10), 0, dp(10))
+        tile.layoutParams = params
+        return tile
+    }
+
+    private fun showConverter(preset: Int) {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(238, 238, 238))
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+        }
+        val sheet = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.WHITE)
+            setPadding(dp(16), dp(12), dp(16), dp(18))
+        }
+        val scroll = ScrollView(this).apply { addView(sheet) }
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val back = button("‹ Home").apply { setOnClickListener { showHome() } }
+        top.addView(back, LinearLayout.LayoutParams(dp(90), dp(48)))
+        val title = TextView(this).apply {
+            text = "MyConvert"; textSize = 22f; setTextColor(Color.BLACK); gravity = Gravity.CENTER
+        }
+        top.addView(title, LinearLayout.LayoutParams(0, dp(48), 1f))
+        sheet.addView(top)
+        sheet.addView(separator())
+        sheet.addView(section("SUMBER & TUJUAN"))
+        val pickSourceBtn = button("Pilih folder")
+        sheet.addView(pickSourceBtn)
         sourceLabel = label("Folder sumber belum dipilih")
-        card.addView(sourceLabel)
+        sheet.addView(sourceLabel)
         val pickOutputBtn = button("Pilih folder output")
-        card.addView(pickOutputBtn)
-        outputLabel = label("Folder output belum dipilih")
-        card.addView(outputLabel)
+        sheet.addView(pickOutputBtn)
+        outputLabel = label("Output: Download / folder pilihan")
+        sheet.addView(outputLabel)
 
-        card.addView(section("MODE PEMROSESAN"))
-        modeSpinner = spinner(listOf("Folder batch — filter extension", "Folder batch — semua file media"))
-        card.addView(modeSpinner)
+        sheet.addView(section("MODE"))
+        modeSpinner = spinner(listOf("All — proses semua file dengan extension", "One — filter extension sumber"))
+        sheet.addView(modeSpinner)
         filterSpinner = spinner(listOf(".mp4", ".mov", ".mkv", ".avi", ".mp3", ".wav", ".m4a", ".flac", ".webm", ".3gp", ".ogg"))
-        card.addView(label("Extension sumber (filter batch)"))
-        card.addView(filterSpinner)
+        sheet.addView(label("From • extension sumber"))
+        sheet.addView(filterSpinner)
 
-        card.addView(section("FFMPEG • FORMAT & KUALITAS"))
+        sheet.addView(section("FORMAT OUTPUT • TO"))
         formatSpinner = spinner(listOf(
             "MP4 — H.264 + AAC", "MP4 — stream copy (tanpa encode)",
             "MKV — H.264 + AAC", "MP3 — audio 192 kbps",
@@ -87,28 +157,28 @@ class MainActivity : Activity() {
             "AAC — audio 192 kbps", "GIF — animasi 10 FPS",
             "Tetap extension — kompres video"
         ))
-        card.addView(label("Format output"))
-        card.addView(formatSpinner)
+        formatSpinner.setSelection(preset.coerceIn(0, 8))
+        sheet.addView(formatSpinner)
         resolutionSpinner = spinner(listOf("Original", "1080p", "720p", "480p", "360p"))
-        card.addView(label("Resolusi video"))
-        card.addView(resolutionSpinner)
+        sheet.addView(label("Resolusi"))
+        sheet.addView(resolutionSpinner)
         crfSpinner = spinner((18..35).map { "CRF $it" })
-        crfSpinner.setSelection(10) // CRF 28
-        card.addView(label("Kualitas / kompresi video (CRF)"))
-        card.addView(crfSpinner)
+        crfSpinner.setSelection(10)
+        sheet.addView(label("Kualitas / kompresi (CRF)"))
+        sheet.addView(crfSpinner)
         bitrateSpinner = spinner(listOf("64k", "96k", "128k", "192k", "256k", "320k"))
         bitrateSpinner.setSelection(3)
-        card.addView(label("Bitrate audio"))
-        card.addView(bitrateSpinner)
+        sheet.addView(label("Bitrate audio"))
+        sheet.addView(bitrateSpinner)
 
-        card.addView(section("ANTREAN"))
+        sheet.addView(section("ANTREAN & PROGRES"))
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100 }
-        card.addView(progress)
+        sheet.addView(progress)
         status = label("Siap. File asli tidak diubah.")
-        card.addView(status)
-        startButton = button("MULAI BATCH CONVERT")
-        card.addView(startButton)
-        card.addView(label("Tips: gunakan filter extension untuk memproses semua file seperti *.mp4 di folder. Output disimpan dengan nama baru."))
+        sheet.addView(status)
+        startButton = button("PROCESS")
+        sheet.addView(startButton)
+        sheet.addView(label("Hasil akan disimpan di folder output sebagai file baru."))
         setContentView(root)
 
         pickSourceBtn.setOnClickListener { chooseFolder(pickSource) }
@@ -120,6 +190,11 @@ class MainActivity : Activity() {
             crfSpinner.isEnabled = !audio && !it.contains("GIF") && !it.contains("copy")
             bitrateSpinner.isEnabled = audio || !it.contains("copy")
         }
+    }
+
+    private fun separator() = View(this).apply {
+        setBackgroundColor(Color.BLACK)
+        layoutParams = LinearLayout.LayoutParams(-1, dp(1))
     }
 
     private fun chooseFolder(request: Int) {
