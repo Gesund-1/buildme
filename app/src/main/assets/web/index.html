@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="id">
+ <head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1" name="viewport"/>
+  <meta content="#101b2b" name="theme-color"/><meta name="color-scheme" content="light dark"/>
+  <title>
+   Finance Manager
+  </title>
+  <link href="css/style.css" rel="stylesheet"/>
+ </head>
+ <body>
+  <!-- ========== SIDEBAR ========== -->
+  <aside class="sidebar">
+   <div class="brand">
+    <b>
+     ◈ FINANCE
+    </b>
+    <small>
+     PERSONAL FINANCE MANAGER
+    </small>
+   </div>
+   <p class="navlabel">
+    MENU UTAMA
+   </p>
+   <button class="nav active" data-page="dashboard">
+    ▦
+    <span>
+     Dash
+    </span>
+   </button>
+   <button class="nav" data-page="catat">
+    ＋
+    <span>
+     Catat
+    </span>
+   </button>
+   <button class="nav" data-page="tabel">
+    ▤
+    <span>
+     Tabel
+    </span>
+   </button>
+   <button class="nav" data-page="budget">
+    ◫
+    <span>Budget</span>
+   </button>
+   <button class="nav" data-page="analytics">
+    ⌁
+    <span>
+     Analitik
+    </span>
+   </button>
+   <button class="nav" data-page="logs">
+    ◷
+    <span>
+     Log
+    </span>
+   </button>
+   <div class="sidefoot">
+    DATA LOKAL &middot; PRIVATE
+   </div>
+  </aside>
+  <!-- ========== MAIN ========== -->
+  <main>
+   <!-- Header -->
+   <header>
+    <button aria-label="Buka menu" id="menu">
+     ☰
+    </button>
+    <div>
+     <h1 id="title">
+      Dashboard
+     </h1>
+     <p id="subtitle">
+      Ringkasan kondisi keuangan
+     </p>
+    </div>
+    <span id="date">
+    </span>
+    <button aria-label="Ganti tema" class="theme-toggle" id="themeToggle" title="Ganti tema" type="button">
+     <svg aria-hidden="true" id="themeIcon" viewbox="0 0 24 24">
+      <circle cx="12" cy="12" r="4">
+      </circle>
+      <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42">
+      </path>
+     </svg>
+    </button>
+   </header>
+   <!-- ========== PAGE: DASHBOARD ========== -->
+   <section class="page" id="dashboard">
+    <div class="hero">
+     <div>
+      <small>
+       FINANCIAL OVERVIEW
+      </small>
+      <h2>
+       Atur uang dengan lebih terarah.
+      </h2>
+      <p>
+       Pantau pemasukan, pengeluaran, utang, dan anggaran.
+      </p>
+     </div>
+    </div>
+    <div class="stats">
+     <article class="stat dark">
+      <small>
+       Saldo berjalan
+      </small>
+      <b id="balance">
+       Rp0
+      </b>
+     </article>
+     <article class="stat">
+      <small>
+       Total pemasukan
+      </small>
+      <b class="green" id="income">
+       Rp0
+      </b>
+     </article>
+     <article class="stat">
+      <small>
+       Total pengeluaran
+      </small>
+      <b class="red" id="expense">
+       Rp0
+      </b>
+     </article>
+     <article class="stat">
+      <small>
+       Utang / pinjaman
+      </small>
+      <b id="debt">
+       Rp0
+      </b>
+     </article>
+     <article class="stat">
+      <small>
+       Total tabungan
+      </small>
+      <b class="green" id="saving">
+       Rp0
+      </b>
+     </article>
+    </div>
+   </section>
+   <!-- ========== PAGE: CATAT ========== -->
+   <section class="page hide" id="catat">
+    <div class="hero">
+     <div>
+      <small>
+       MANUAL ENTRY
+      </small>
+      <h2>
+       Catat transaksi
+      </h2>
+      <p>
+       Masukkan transaksi secara manual melalui formulir transaksi.
+      </p>
+     </div>
+    </div>
+    <article class="panel manual-panel">
+     <div class="panelhead">
+      <div>
+       <h3>
+        Input transaksi manual
+       </h3>
+       <p class="muted">
+        Pilih tanggal, arah, dan jenis transaksi.
+       </p>
+      </div>
+     </div>
+     <form class="manual-form" id="manualform">
+      <label>
+       Tanggal dan waktu
+       <input id="manualdate" name="created_at" required="" type="datetime-local"/>
+      </label>
+      <label>
+       Arah
+       <select name="sign" required="">
+        <option value="+">
+         ＋ Penambahan
+        </option>
+        <option value="-">
+         &minus; Pengurangan
+        </option>
+       </select>
+      </label>
+      <label>
+       Jenis
+       <select name="account" required="">
+        <option value="cash">
+         Cash
+        </option>
+        <option value="vault">
+         Vault / Tabungan
+        </option>
+        <option value="dept">
+         Dept / Utang
+        </option>
+       </select>
+      </label>
+      <label>
+       Nominal (Rp)
+       <input max="1000000000000" min="1" name="amount" placeholder="10000" required="" step="1" type="number"/>
+      </label>
+      <label class="manual-description">
+       Keterangan
+       <input maxlength="160" name="description" placeholder="Contoh: uang saku" required=""/>
+      </label>
+      <button class="primary" type="submit">
+       Simpan transaksi
+      </button>
+     </form>
+    </article>
+   </section>
+   <!-- ========== PAGE: TABEL ========== -->
+   <section class="page hide" id="tabel">
+    <div class="hero">
+     <div>
+      <small>
+       TRANSACTION LEDGER
+      </small>
+      <h2>
+       Tabel transaksi
+      </h2>
+      <p>
+       Cari, filter, edit, hapus, dan ekspor catatan keuangan.
+      </p>
+     </div>
+     <div class="editactions">
+      <button class="secondary" type="button" onclick="document.getElementById('financeXlsInput').click()">↑ Impor Excel (.xlsx)</button>
+      <button class="primary" type="button" onclick="exportFinanceXLS()">↓ Ekspor Excel (.xlsx)</button>
+      <input accept=".xlsx,.xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/xml,application/xml" id="financeXlsInput" type="file" hidden />
+     </div>
+    </div>
+    <article class="panel">
+     <div class="filters">
+      <input id="search" placeholder="Cari keterangan atau kategori..."/>
+      <select id="filter">
+       <option value="all">
+        Semua transaksi
+       </option>
+       <option value="income">
+        Pemasukan
+       </option>
+       <option value="expense">
+        Pengeluaran
+       </option>
+       <option value="debt">
+        Utang bertambah
+       </option>
+       <option value="debt_payment">
+        Pembayaran utang
+       </option>
+       <option value="saving_deposit">
+        Setoran tabungan
+       </option>
+       <option value="saving_withdrawal">
+        Penarikan tabungan
+       </option>
+      </select>
+     </div>
+     <div class="tablewrap">
+      <table class="ledger">
+       <thead>
+        <tr>
+         <th class="idcol">
+          ID
+         </th>
+         <th>JENIS</th>
+         <th>ARAH</th>
+         <th>
+          TANGGAL
+         </th>
+         <th class="right">NOMINAL</th>
+         <th>KETERANGAN</th>
+         <th class="right">
+          AKSI
+         </th>
+        </tr>
+       </thead>
+       <tbody id="rows">
+       </tbody>
+      </table>
+     </div>
+     <div class="tablefoot" id="rowcount">
+      0 transaksi
+     </div>
+    </article>
+   </section>
+   <!-- ========== PAGE: ANALITIK ========== -->
+   <section class="page hide" id="analytics">
+    <div class="hero">
+     <div>
+      <small>
+       FINANCIAL ANALYTICS
+      </small>
+      <h2>
+       Analitik keuangan
+      </h2>
+      <p>
+       Perbandingan arus kas, tabungan, dan utang berdasarkan transaksi tersimpan.
+      </p>
+     </div>
+     <label class="period-control">
+      Periode
+      <select aria-label="Pilih periode analitik" id="analyticsperiod">
+       <option value="daily">
+        Harian
+       </option>
+       <option selected="" value="weekly">
+        Mingguan
+       </option>
+       <option value="monthly">
+        Bulanan
+       </option>
+      </select>
+     </label>
+    </div>
+    <div class="analytics-grid">
+     <article class="panel chart-panel">
+      <div class="chart-heading">
+       <div>
+        <h3>
+         Tren pemasukan &amp; pengeluaran
+        </h3>
+        <p>
+         Pergerakan uang masuk dan uang keluar
+        </p>
+       </div>
+       <span class="chart-unit">
+        Rupiah (Rp)
+       </span>
+      </div>
+      <div aria-live="polite" class="chart-area" id="cashchart">
+      </div>
+      <div class="chart-legend">
+       <span>
+        <i class="legend-dot income-dot">
+        </i>
+        Pemasukan
+       </span>
+       <span>
+        <i class="legend-dot expense-dot">
+        </i>
+        Pengeluaran
+       </span>
+      </div>
+     </article>
+     <article class="panel chart-panel">
+      <div class="chart-heading">
+       <div>
+        <h3>
+         Tren tabungan
+        </h3>
+        <p>
+         Setoran dan penarikan tabungan
+        </p>
+       </div>
+       <span class="chart-unit">
+        Rupiah (Rp)
+       </span>
+      </div>
+      <div aria-live="polite" class="chart-area" id="savingchart">
+      </div>
+      <div class="chart-legend">
+       <span>
+        <i class="legend-dot saving-in-dot">
+        </i>
+        Setoran (+)
+       </span>
+       <span>
+        <i class="legend-dot saving-out-dot">
+        </i>
+        Penarikan (&minus;)
+       </span>
+      </div>
+     </article>
+     <article class="panel chart-panel">
+      <div class="chart-heading">
+       <div>
+        <h3>
+         Tren utang / pinjaman
+        </h3>
+        <p>
+         Utang baru dan pembayaran utang
+        </p>
+       </div>
+       <span class="chart-unit">
+        Rupiah (Rp)
+       </span>
+      </div>
+      <div aria-live="polite" class="chart-area" id="debtchart">
+      </div>
+      <div class="chart-legend">
+       <span>
+        <i class="legend-dot debt-in-dot">
+        </i>
+        Utang bertambah (+)
+       </span>
+       <span>
+        <i class="legend-dot debt-out-dot">
+        </i>
+        Pembayaran (&minus;)
+       </span>
+      </div>
+     </article>
+    </div>
+    <p class="analytics-note">
+     Grafik menampilkan nominal transaksi pada setiap periode, bukan saldo akumulatif. Periode tanpa transaksi tetap ditampilkan sebagai Rp0.
+    </p>
+   </section>
+   <!-- ========== PAGE: BUDGET ========== -->
+   <section class="page hide" id="budget">
+    <div class="hero">
+     <div>
+      <small>
+       SPENDING CONTROL
+      </small>
+      <h2>
+       Budget &amp; batas pengeluaran
+      </h2>
+      <p>
+       Atur target dan pantau pemakaian anggaran.
+      </p>
+     </div>
+    </div>
+    <div class="grid2 budgetgrid">
+     <article class="panel">
+      <h3>
+       Anggaran utama
+      </h3>
+      <p class="muted">
+       Isi 0 jika batas tidak digunakan.
+      </p>
+      <form class="form" id="budgetform">
+       <label>
+        Budget harian (Rp)
+        <input min="0" name="daily" required="" step="1000" type="number"/>
+       </label>
+       <label>
+        Budget mingguan (Rp)
+        <input min="0" name="weekly" required="" step="1000" type="number"/>
+       </label>
+       <label>
+        Budget bulanan (Rp)
+        <input min="0" name="monthly" required="" step="1000" type="number"/>
+       </label>
+       <button class="primary">
+        Simpan anggaran utama
+       </button>
+      </form>
+     </article>
+     <article class="panel">
+      <h3>
+       Ringkasan pemakaian
+      </h3>
+      <p class="muted">
+       Periode berjalan berdasarkan tanggal lokal server.
+      </p>
+      <div id="budgetdetails">
+      </div>
+      <div class="notice">
+       Hijau: aman. Oranye: anggaran mulai menipis (65% terpakai). Merah: sisa anggaran 20% atau kurang (80% terpakai).
+      </div>
+     </article>
+    </div>
+   </section>
+   <!-- ========== PAGE: LOG ========== -->
+   <section class="page hide" id="logs">
+    <div class="hero">
+     <div>
+      <small>
+       ACTIVITY HISTORY
+      </small>
+      <h2>
+       Log aktivitas
+      </h2>
+      <p>
+       Riwayat penambahan, pengeditan, dan penghapusan transaksi.
+      </p>
+     </div>
+     <button class="secondary" id="refreshlogs" type="button">
+      Muat ulang
+     </button>
+    </div>
+    <article class="panel">
+     <div class="log-list" id="loglist">
+      <p class="muted">
+       Memuat aktivitas...
+      </p>
+     </div>
+    </article>
+   </section>
+      <!-- Footer -->
+   <footer>
+    Finance Manager &middot; Data tersimpan lokal pada perangkat/server Anda.
+   <button type="button" class="secondary" id="nativeNotifyBtn" style="margin-top:10px">Aktifkan notifikasi</button></footer>
+  </main>
+  <!-- ========== MODAL: EDIT ========== -->
+  <div aria-labelledby="edittitle" aria-modal="true" class="modal hide" id="editmodal" role="dialog">
+   <div class="modalbox">
+    <div class="panelhead">
+     <h3 id="edittitle">
+      Edit transaksi
+     </h3>
+     <button class="closebtn" id="canceledit" type="button">
+      &times;
+     </button>
+    </div>
+    <form class="form editform" id="editform">
+     <input id="editid" type="hidden"/>
+     <label>Arah
+      <select id="editsign" required><option value="+">+ (Masuk / bertambah)</option><option value="-">- (Keluar / dibayar)</option></select>
+     </label>
+     <label>Jenis
+      <select id="editaccount" required><option value="cash">Cash</option><option value="vault">Vault</option><option value="debt">Debt</option></select>
+     </label>
+     <label>Keterangan
+      <input id="editdesc" maxlength="160" required=""/>
+     </label>
+     <label>
+      Nominal (Rp)
+      <input id="editamount" max="1000000000000" min="1" required="" type="number"/>
+     </label>
+     <label>
+      Tanggal dan waktu
+      <input id="editdate" required="" type="datetime-local"/>
+     </label>
+     <div class="editactions">
+      <button class="secondary" id="canceledit2" type="button">
+       Batal
+      </button>
+      <button class="primary">
+       Simpan perubahan
+      </button>
+     </div>
+    </form>
+   </div>
+  </div>
+  <!-- Tombol Bantuan -->
+  <button aria-label="Buka petunjuk penggunaan" id="helpbtn" title="Petunjuk penggunaan">
+   ?
+  </button>
+  <!-- ========== MODAL: BANTUAN ========== -->
+  <div aria-labelledby="helptitle" aria-modal="true" class="modal hide" id="helpmodal" role="dialog">
+   <div class="modalbox">
+    <div class="panelhead">
+     <h3 id="helptitle">
+      Petunjuk penggunaan
+     </h3>
+     <button class="closebtn" id="closehelp">
+      &times;
+     </button>
+    </div>
+    <div class="helpcontent">
+     <h4>
+      Menu Tabel
+     </h4>
+     <p>
+      Cari transaksi, filter jenis, hapus catatan, atau ekspor seluruh data ke Excel asli (.xlsx).
+     </p>
+     <h4>
+      Input manual dan Log
+     </h4>
+     <p>
+      Input manual berada di halaman Catat. Tabel digunakan untuk mencari, mengedit, menghapus, dan mengekspor transaksi. Log mencatat aktivitas tambah, edit, dan hapus transaksi.
+     </p>
+     <h4>
+      Tema
+     </h4>
+     <p>
+      Gunakan tombol ikon matahari atau bulan di header untuk mengganti tema terang dan gelap.
+     </p>
+     <h4>
+      Menu Analitik
+     </h4>
+     <p>
+      Lihat grafik pemasukan dan pengeluaran, setoran dan penarikan tabungan, serta utang baru dan pembayaran utang. Pilih periode harian, mingguan, atau bulanan.
+     </p>
+     <h4>
+      Menu Budget
+     </h4>
+     <p>
+      Atur batas pengeluaran harian, mingguan, dan bulanan. Hijau berarti aman, oranye mendekati batas, merah jika sisa anggaran 20% atau kurang.
+     </p>
+     <p class="notice">
+      Utang baru menambah kas dan total kewajiban. Pembayaran utang mengurangi kas serta sisa utang. Setoran tabungan memindahkan kas ke tabungan; penarikan tabungan memindahkan tabungan kembali ke kas.
+     </p>
+    </div>
+   </div>
+  </div>
+  <!-- Toast -->
+  <div id="toast" role="status">
+  </div>
+  <script src="js/local-api.js"></script>
+  <script src="js/xlsx-lite.js"></script>
+  <script src="js/app.js">
+  </script>
+ </body>
+</html>
