@@ -498,3 +498,8 @@ func _draw_character(pos:Vector2, body_color:Color, female:bool, boss:bool):
 	draw_rect(Rect2(pos.x-9,pos.y-27,5,4),Color("#25283d"))
 	draw_rect(Rect2(pos.x+4,pos.y-27,5,4),Color("#25283d"))
 	if female: draw_rect(Rect2(pos.x-19,pos.y-34,5,18),Color("#20233f"))
+
+func _open_menu():
+	home_overlay.visible = false
+	menu_overlay.visible = true
+	paused = true
