@@ -1,1 +1,0 @@
-# MyConvert ProGuard rules\n
