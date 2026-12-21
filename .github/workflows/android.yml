@@ -1,9 +1,10 @@
-name: Build Runevale Android APK
+name: Android CI
 
 on:
   push:
-    branches:
-      - main
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
   workflow_dispatch:
 
 permissions:
@@ -11,110 +12,26 @@ permissions:
 
 jobs:
   build:
-    name: Build Runevale Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-
     steps:
-      - name: Checkout Repository
+      - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Setup Java 17
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
-
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
-
-      - name: Install Android SDK Packages
+          java-version: "17"
+          cache: gradle
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Build debug APK
         run: |
-          sdkmanager \
-            "platform-tools" \
-            "build-tools;34.0.0" \
-            "platforms;android-34" \
-            "ndk;23.2.8568313"
-
-      - name: Verify Android Environment
-        run: |
-          echo "===== JAVA ====="
-          java -version
-          echo "JAVA_HOME=$JAVA_HOME"
-
-          echo
-          echo "===== ANDROID SDK ====="
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
-          ls -la "$ANDROID_HOME"
-
-          echo
-          echo "===== SDK PACKAGES ====="
-          sdkmanager --list_installed
-
-          echo
-          echo "===== NDK ====="
-          ls -la "$ANDROID_HOME/ndk/23.2.8568313"
-
-      - name: Generate Debug Keystore
-        run: |
-          keytool -genkeypair -v \
-            -keystore "$RUNNER_TEMP/debug.keystore" \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -dname "CN=Android Debug,O=Android,C=US" \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000
-
-      - name: Export Godot Android APK
-        uses: firebelley/godot-export@v8.0.0
-        env:
-          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ runner.temp }}/debug.keystore
-          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
-          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
-          JAVA_HOME: ${{ env.JAVA_HOME }}
-        with:
-          godot_executable_download_url: https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
-          godot_export_templates_download_url: https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
-          relative_project_path: ./
-          relative_export_path: build
-          presets_to_export: Android
-          export_debug: true
-          cache: true
-          verbose: true
-
-      - name: Prepare APK
-        run: |
-          mkdir -p build
-
-          APK_PATH="$(find "$HOME/.local/share/godot/builds" "$GITHUB_WORKSPACE" \
-            -type f -iname '*.apk' \
-            -not -path "$GITHUB_WORKSPACE/build/*" \
-            -print -quit 2>/dev/null || true)"
-
-          if [ -z "$APK_PATH" ]; then
-            echo "ERROR: APK tidak ditemukan!"
-            echo "===== APK SEARCH ====="
-            find "$HOME/.local/share/godot" "$GITHUB_WORKSPACE" \
-              -type f -iname '*.apk' 2>/dev/null || true
-            exit 1
-          fi
-
-          echo "APK ditemukan: $APK_PATH"
-
-          cp "$APK_PATH" build/Runevale.apk
-
-          echo "===== HASIL APK ====="
-          ls -lh build/Runevale.apk
-
-      - name: Upload APK Artifact
+          chmod +x gradlew || true
+          gradle --no-daemon assembleDebug
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Runevale-Android-APK
-          path: build/Runevale.apk
+          name: my-convert-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
