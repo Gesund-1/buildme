@@ -31,7 +31,9 @@ private val categories = mapOf(
     "Tagihan" to "listrik air internet wifi pulsa", "Rumah" to "sewa kos kontrakan"
 ).mapValues { it.value.split(" ") }
 
-data class Book(val tx: List<Tx> = emptyList(), val budgets: List<Long> = listOf(0, 0, 0)) {
+data class Book(val tx: List<Tx> = emptyList(), val budgets: List<Long> = listOf(0, 0, 0), val logs: List<String> = emptyList()) {
+    fun log(action: String, detail: String) = copy(logs = (listOf("$action|${now()}|$detail") + logs).take(500))
+    fun withTx(rows: List<Tx>) = copy(tx = rows.sortedByDescending { it.date }.mapIndexed { i, t -> t.copy(id = i + 1L) })
     fun sum(t: Type) = tx.filter { it.type == t }.sumOf { it.amount }
     val balance get() = sum(Type.income) - sum(Type.expense) + sum(Type.debt) -
         sum(Type.debt_payment) - sum(Type.saving_deposit) + sum(Type.saving_withdrawal)
@@ -50,7 +52,8 @@ class Store(context: Context) {
         return Book(List(a.length()) {
             val r = a.getJSONObject(it)
             Tx(r.getLong("id"), Type.valueOf(r.getString("type")), r.getLong("amount"), r.getString("note"), r.getString("date"))
-        }, List(3) { b.getLong(it) })
+        }, List(3) { b.getLong(it) },
+            o.optJSONArray("logs")?.let { l -> List(l.length()) { l.getString(it) } }.orEmpty())
     }
 
     fun save(book: Book) {
@@ -60,7 +63,7 @@ class Store(context: Context) {
                 .put("note", it.note).put("date", it.date))
         }
         val tmp = File(file.path + ".tmp")
-        tmp.writeText(JSONObject().put("tx", a).put("budgets", JSONArray(book.budgets)).toString())
+        tmp.writeText(JSONObject().put("tx", a).put("budgets", JSONArray(book.budgets)).put("logs", JSONArray(book.logs)).toString())
         check(tmp.renameTo(file)) { "Gagal menyimpan data" }
     }
 }

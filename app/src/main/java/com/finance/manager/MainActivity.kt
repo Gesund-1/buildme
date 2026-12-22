@@ -1,6 +1,17 @@
 package com.finance.manager
 
 import android.os.Bundle
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import kotlinx.coroutines.launch
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -34,8 +45,10 @@ import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
 private const val MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-private val GREEN = Color(0xFF14A38B)
-private val RED = Color(0xFFE5606B)
+private val GREEN = Color(0xFF16866B)
+private val RED = Color(0xFFD84B52)
+private val ORANGE = Color(0xFFE69A27)
+private val NAVY = Color(0xFF111C2D)
 private val periods = listOf("Harian", "Mingguan", "Bulanan")
 
 fun rp(n: Long): String = "Rp" + NumberFormat.getIntegerInstance(Locale("id", "ID")).format(n)
@@ -46,29 +59,58 @@ fun start(period: Int, d: LocalDate = LocalDate.now()): LocalDate = when (period
     else -> d.withDayOfMonth(1)
 }
 
+private class Page(val icon: String, val menu: String, val title: String, val subtitle: String, val kicker: String, val heading: String)
+
+private val pages = listOf(
+    Page("▦", "Dash", "Dashboard", "Ringkasan kondisi keuangan", "FINANCIAL OVERVIEW", "Atur uang dengan lebih terarah."),
+    Page("＋", "Catat", "Catat", "Input transaksi manual", "MANUAL ENTRY", "Catat transaksi"),
+    Page("▤", "Tabel", "Tabel", "Daftar transaksi", "TRANSACTION LEDGER", "Tabel transaksi"),
+    Page("◫", "Budget", "Budget", "Batas pengeluaran", "SPENDING CONTROL", "Budget & batas pengeluaran"),
+    Page("⌁", "Analitik", "Analitik", "Tren keuangan", "FINANCIAL ANALYTICS", "Analitik keuangan"),
+    Page("◷", "Log", "Log", "Riwayat aktivitas", "ACTIVITY HISTORY", "Log aktivitas")
+)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val prefs = getSharedPreferences("ui", MODE_PRIVATE)
         setContent {
-            val colors = if (isSystemInDarkTheme()) darkColorScheme(primary = GREEN) else lightColorScheme(primary = Color(0xFF0F766E))
-            MaterialTheme(colorScheme = colors) { App() }
+            var dark by remember { mutableStateOf(prefs.getBoolean("dark", false)) }
+            val view = LocalView.current
+            SideEffect { WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !dark }
+            val colors = if (dark) darkColorScheme(primary = Color(0xFF35B58B), background = Color(0xFF101820),
+                surface = Color(0xFF18232E), onSurface = Color(0xFFE6EDF3), onBackground = Color(0xFFE6EDF3))
+            else lightColorScheme(primary = GREEN, background = Color(0xFFF5F7FA), surface = Color.White,
+                onSurface = Color(0xFF202C3C), onBackground = Color(0xFF202C3C))
+            MaterialTheme(colorScheme = colors) {
+                App { dark = !dark; prefs.edit().putBoolean("dark", dark).apply() }
+            }
         }
     }
 }
 
 @Composable
-fun App() {
+fun App(toggleTheme: () -> Unit) {
     val context = LocalContext.current
     val store = remember { Store(context.applicationContext) }
     var book by remember { mutableStateOf(store.load()) }
-    var tab by remember { mutableIntStateOf(0) }
+    var page by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<Tx?>(null) }
+    var deleting by remember { mutableStateOf<Tx?>(null) }
     var pending by remember { mutableStateOf<Book?>(null) }
+    var query by remember { mutableStateOf("") }
+    var filter by remember { mutableIntStateOf(0) }
+    var period by remember { mutableIntStateOf(1) }
+    var form by remember { mutableIntStateOf(0) }
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val tableScroll = rememberScrollState()
 
-    fun toast(s: String) = Toast.makeText(context, s, Toast.LENGTH_LONG).show()
-    fun update(b: Book) = runCatching { store.save(b); book = b }.onFailure { toast(it.message ?: "Gagal") }
-
+    fun toast(s: String) = Toast.makeText(context, s, Toast.LENGTH_SHORT).show()
+    fun update(b: Book, message: String) {
+        runCatching { store.save(b) }.onSuccess { book = b; toast(message) }.onFailure { toast("Gagal menyimpan") }
+    }
     val export = rememberLauncherForActivityResult(CreateDocument(MIME)) { uri ->
         if (uri != null) runCatching {
             context.contentResolver.openOutputStream(uri, "wt")!!.use { Xlsx.write(book, it) }
@@ -79,171 +121,255 @@ fun App() {
             context.contentResolver.openInputStream(uri)!!.use { Xlsx.read(it) }
         }.onSuccess { pending = it }.onFailure { toast("Gagal impor: ${it.message}") }
     }
+    val types = listOf("Semua transaksi") + Type.entries.map { it.label }
 
-    Scaffold(
-        bottomBar = {
-            NavigationBar {
-                listOf("Beranda" to "⌂", "Transaksi" to "≡", "Analitik" to "∿").forEachIndexed { i, (name, icon) ->
-                    NavigationBarItem(tab == i, { tab = i }, { Text(icon) }, label = { Text(name) })
+    ModalNavigationDrawer(drawerState = drawer, drawerContent = {
+        ModalDrawerSheet(Modifier.width(235.dp), drawerContainerColor = NAVY, drawerContentColor = Color.White) {
+            Column(Modifier.padding(18.dp).verticalScroll(rememberScrollState())) {
+                Text("◈ FINANCE", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                Text("PERSONAL FINANCE MANAGER", fontSize = 10.sp)
+                Text("MENU UTAMA", Modifier.padding(top = 30.dp, bottom = 8.dp), fontSize = 10.sp)
+                pages.forEachIndexed { i, p ->
+                    Text("${p.icon}   ${p.menu}", Modifier.fillMaxWidth()
+                        .background(if (page == i) Color(0xFF26394F) else Color.Transparent, RoundedCornerShape(9.dp))
+                        .clickable { page = i; scope.launch { drawer.close() } }.padding(13.dp))
                 }
+                Text("DATA LOKAL · PRIVATE", Modifier.padding(top = 30.dp), fontSize = 10.sp)
             }
-        },
-        floatingActionButton = {
-            FloatingActionButton({ editing = Tx(0, Type.expense, 0, "", now()) }) { Text("+") }
         }
-    ) { inner ->
-        Box(Modifier.padding(inner).padding(horizontal = 16.dp).fillMaxSize()) {
-            when (tab) {
-                0 -> Home(book, ::update, { export.launch("finance.xlsx") }, { import.launch(arrayOf(MIME)) })
-                1 -> History(book) { editing = it }
-                else -> Analytics(book)
+    }) {
+        Scaffold { inner ->
+            val p = pages[page]
+            key(page) {
+                LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    item {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton({ scope.launch { drawer.open() } }) { Text("☰", fontSize = 22.sp) }
+                            Column(Modifier.weight(1f)) {
+                                Text(p.title, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                                Text(p.subtitle, fontSize = 11.sp)
+                            }
+                            TextButton(toggleTheme) { Text("◐", fontSize = 22.sp) }
+                        }
+                        HorizontalDivider()
+                        Text(p.kicker, Modifier.padding(top = 20.dp), color = GREEN, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(p.heading, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    }
+                    when (page) {
+                        0 -> {
+                            item { Stat("Saldo berjalan", book.balance, Color.White, Modifier.fillMaxWidth(), NAVY) }
+                            item {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Stat("Total pemasukan", book.sum(Type.income), GREEN, Modifier.weight(1f))
+                                    Stat("Total pengeluaran", book.sum(Type.expense), RED, Modifier.weight(1f))
+                                }
+                            }
+                            item {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Stat("Utang / pinjaman", book.debts, MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+                                    Stat("Total tabungan", book.savings, GREEN, Modifier.weight(1f))
+                                }
+                            }
+                        }
+                        1 -> item {
+                            key(form) {
+                                Panel("Input transaksi manual") {
+                                    Entry(Tx(0, Type.income, 0, "", now())) { t ->
+                                        update(book.withTx(book.tx + t).log("Tambah", "${t.note} · ${rp(t.amount)}"), "Transaksi tersimpan")
+                                        form++
+                                    }
+                                }
+                            }
+                        }
+                        2 -> {
+                            val rows = book.tx.filter {
+                                (filter == 0 || it.type.ordinal == filter - 1) && "${it.note} ${it.category}".contains(query, true)
+                            }
+                            item {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton({ import.launch(arrayOf(MIME)) }) { Text("↑ Impor Excel") }
+                                    Button({ export.launch("finance.xlsx") }) { Text("↓ Ekspor Excel") }
+                                }
+                                OutlinedTextField(query, { query = it }, label = { Text("Cari keterangan atau kategori...") }, modifier = Modifier.fillMaxWidth())
+                                Select("Filter", types, filter) { filter = it }
+                            }
+                            item { TableRow(tableScroll, listOf("ID", "JENIS", "ARAH", "TANGGAL", "NOMINAL", "KETERANGAN")) { Text("AKSI") } }
+                            items(rows, key = { it.id }) { t ->
+                                TableRow(tableScroll, listOf("${t.id}", t.type.account.replaceFirstChar { it.uppercase() },
+                                    t.type.sign, t.date.take(16), rp(t.amount), t.note)) {
+                                    TextButton({ editing = t }) { Text("Edit") }
+                                    TextButton({ deleting = t }) { Text("Hapus", color = RED) }
+                                }
+                            }
+                            item { Text("${rows.size} transaksi", fontSize = 12.sp) }
+                        }
+                        3 -> {
+                            item { Budgets(book) { update(book.copy(budgets = it).log("Budget", "Anggaran diperbarui"), "Anggaran tersimpan") } }
+                        }
+                        4 -> {
+                            item { Select("Periode", periods, period) { period = it } }
+                            item { Chart(book, period, "Tren pemasukan & pengeluaran", Type.income, Type.expense) }
+                            item { Chart(book, period, "Tren tabungan", Type.saving_deposit, Type.saving_withdrawal) }
+                            item { Chart(book, period, "Tren utang / pinjaman", Type.debt, Type.debt_payment) }
+                        }
+                        else -> {
+                            if (book.logs.isEmpty()) item { Text("Belum ada aktivitas") }
+                            items(book.logs) { line ->
+                                val part = line.split("|", limit = 3)
+                                Panel(part[0]) { Text(part[2]); Text(part[1], fontSize = 11.sp) }
+                            }
+                        }
+                    }
+                    item { Text("Finance Manager · Data tersimpan lokal pada perangkat Anda.", fontSize = 10.sp) }
+                }
             }
         }
     }
 
     editing?.let { old ->
-        Editor(old, { editing = null }, { new ->
-            val rest = book.tx.filter { it.id != old.id }
-            val saved = if (old.id == 0L) new.copy(id = (book.tx.maxOfOrNull { it.id } ?: 0) + 1) else new
-            update(book.copy(tx = (rest + saved).sortedByDescending { it.date }))
-            editing = null
-        }, { update(book.copy(tx = book.tx.filter { it.id != old.id })); editing = null })
+        AlertDialog(onDismissRequest = { editing = null }, title = { Text("Edit transaksi") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Entry(old) { t ->
+                        update(book.withTx(book.tx.filter { it.id != old.id } + t).log("Edit", t.note), "Perubahan tersimpan")
+                        editing = null
+                    }
+                }
+            },
+            confirmButton = { TextButton({ editing = null }) { Text("Batal") } })
+    }
+    deleting?.let { old ->
+        Confirm("Hapus transaksi?", old.note, { deleting = null }) {
+            update(book.withTx(book.tx.filter { it.id != old.id }).log("Hapus", old.note), "Transaksi dihapus")
+        }
     }
     pending?.let { b ->
-        AlertDialog(
-            onDismissRequest = { pending = null },
-            title = { Text("Impor ${b.tx.size} transaksi?") },
-            text = { Text("Data transaksi dan budget saat ini akan diganti.") },
-            confirmButton = { TextButton({ update(b); pending = null }) { Text("Ganti") } },
-            dismissButton = { TextButton({ pending = null }) { Text("Batal") } }
-        )
-    }
-}
-
-@Composable
-fun Home(book: Book, update: (Book) -> Unit, export: () -> Unit, import: () -> Unit) {
-    var budget by remember { mutableStateOf<Int?>(null) }
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Card(Modifier.fillMaxWidth().padding(top = 16.dp)) {
-            Column(Modifier.padding(20.dp)) {
-                Text("Saldo")
-                Text(rp(book.balance), style = MaterialTheme.typography.headlineLarge)
-                Text("Tabungan ${rp(book.savings)}  •  Utang ${rp(book.debts)}")
-            }
-        }
-        periods.forEachIndexed { i, name ->
-            val spent = book.tx.filter { it.type == Type.expense && !parseDate(it.date).toLocalDate().isBefore(start(i)) }.sumOf { it.amount }
-            val limit = book.budgets[i]
-            Column(Modifier.fillMaxWidth().clickable { budget = i }.padding(vertical = 4.dp)) {
-                Text("Budget $name: ${rp(spent)} / ${if (limit > 0) rp(limit) else "ketuk untuk atur"}")
-                LinearProgressIndicator(
-                    progress = { if (limit > 0) (spent.toFloat() / limit).coerceAtMost(1f) else 0f },
-                    modifier = Modifier.fillMaxWidth(), color = if (limit in 1..<spent) RED else GREEN
-                )
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(export) { Text("Ekspor Excel") }
-            OutlinedButton(import) { Text("Impor Excel") }
-        }
-        Spacer(Modifier.height(80.dp))
-    }
-    budget?.let { i ->
-        var value by remember { mutableStateOf(book.budgets[i].toString()) }
-        AlertDialog(
-            onDismissRequest = { budget = null },
-            title = { Text("Budget ${periods[i]}") },
-            text = { NumberField(value) { value = it } },
-            confirmButton = {
-                TextButton({
-                    update(book.copy(budgets = book.budgets.toMutableList().also { it[i] = value.toLongOrNull() ?: 0 }))
-                    budget = null
-                }) { Text("Simpan") }
-            }
-        )
-    }
-}
-
-@Composable
-fun NumberField(value: String, onChange: (String) -> Unit) = OutlinedTextField(
-    value, { s -> onChange(s.filter { it in '0'..'9' }.take(12)) },
-    label = { Text("Nominal") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-    modifier = Modifier.fillMaxWidth()
-)
-
-@Composable
-fun History(book: Book, edit: (Tx) -> Unit) {
-    var query by remember { mutableStateOf("") }
-    val rows = book.tx.filter { "${it.note} ${it.category} ${it.type.label}".contains(query, true) }
-    Column {
-        OutlinedTextField(query, { query = it }, label = { Text("Cari") }, modifier = Modifier.fillMaxWidth())
-        LazyColumn(contentPadding = PaddingValues(bottom = 80.dp)) {
-            items(rows, key = { it.id }) { t ->
-                ListItem(
-                    headlineContent = { Text(t.note) },
-                    supportingContent = { Text("${t.type.label} • ${t.date.take(16)}") },
-                    trailingContent = { Text(t.type.sign + rp(t.amount)) },
-                    modifier = Modifier.clickable { edit(t) }
-                )
-            }
+        Confirm("Impor ${b.tx.size} transaksi?", "Data transaksi dan budget saat ini akan diganti.", { pending = null }) {
+            update(b.copy(logs = book.logs).log("Impor Excel", "${b.tx.size} transaksi"), "Impor berhasil")
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun Editor(old: Tx, close: () -> Unit, save: (Tx) -> Unit, delete: () -> Unit) {
-    var type by remember { mutableStateOf(old.type) }
+fun Confirm(title: String, text: String, close: () -> Unit, yes: () -> Unit) = AlertDialog(
+    onDismissRequest = close, title = { Text(title) }, text = { Text(text) },
+    confirmButton = { TextButton({ yes(); close() }) { Text("Ya") } },
+    dismissButton = { TextButton(close) { Text("Batal") } })
+
+@Composable
+fun Stat(label: String, value: Long, color: Color, modifier: Modifier, background: Color = MaterialTheme.colorScheme.surface) =
+    Card(modifier.heightIn(min = 100.dp), colors = CardDefaults.cardColors(containerColor = background)) {
+        Column(Modifier.padding(14.dp)) {
+            Text(label, fontSize = 12.sp, color = if (background == NAVY) Color.White else MaterialTheme.colorScheme.onSurface)
+            Text(rp(value), Modifier.padding(top = 15.dp), color = color, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+
+@Composable
+fun Panel(title: String, content: @Composable ColumnScope.() -> Unit) =
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, fontWeight = FontWeight.Bold)
+            content()
+        }
+    }
+
+@Composable
+fun Select(label: String, options: List<String>, selected: Int, pick: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton({ open = true }, Modifier.fillMaxWidth()) { Text("$label: ${options[selected]}  ▾") }
+        DropdownMenu(open, { open = false }) {
+            options.forEachIndexed { i, o -> DropdownMenuItem({ Text(o) }, { pick(i); open = false }) }
+        }
+    }
+}
+
+@Composable
+fun Entry(old: Tx, save: (Tx) -> Unit) {
+    val context = LocalContext.current
+    val accounts = listOf("cash", "vault", "debt")
+    var date by remember { mutableStateOf(old.date) }
+    var sign by remember { mutableIntStateOf(if (old.type.sign == "+") 0 else 1) }
+    var account by remember { mutableIntStateOf(accounts.indexOf(old.type.account)) }
     var amount by remember { mutableStateOf(if (old.amount > 0) old.amount.toString() else "") }
     var note by remember { mutableStateOf(old.note) }
-    var date by remember { mutableStateOf(old.date) }
-    val valid = (amount.toLongOrNull() ?: 0) > 0 && note.isNotBlank() && parseDate(date).year > 1900
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text(if (old.id == 0L) "Catat" else "Ubah transaksi") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Type.entries.forEach { FilterChip(type == it, { type = it }, { Text(it.label) }) }
-                }
-                NumberField(amount) { amount = it }
-                OutlinedTextField(note, { note = it }, label = { Text("Keterangan") })
-                OutlinedTextField(date, { date = it }, label = { Text("Tanggal (yyyy-MM-dd HH:mm:ss)") })
-                if (old.id != 0L) TextButton(delete) { Text("Hapus", color = RED) }
-            }
-        },
-        confirmButton = { TextButton({ save(Tx(old.id, type, amount.toLong(), note.trim(), date)) }, enabled = valid) { Text("Simpan") } },
-        dismissButton = { TextButton(close) { Text("Batal") } }
-    )
+    OutlinedButton({
+        val d = parseDate(date)
+        DatePickerDialog(context, { _, y, m, day ->
+            TimePickerDialog(context, { _, h, min ->
+                date = d.withDayOfMonth(1).withYear(y).withMonth(m + 1).withDayOfMonth(day).withHour(h).withMinute(min).format(DATE)
+            }, d.hour, d.minute, true).show()
+        }, d.year, d.monthValue - 1, d.dayOfMonth).show()
+    }, Modifier.fillMaxWidth()) { Text("Tanggal: ${date.take(16)}") }
+    Select("Arah", listOf("＋ Penambahan", "− Pengurangan"), sign) { sign = it }
+    Select("Jenis", listOf("Cash", "Vault / Tabungan", "Dept / Utang"), account) { account = it }
+    NumberField(amount) { amount = it }
+    OutlinedTextField(note, { note = it.take(160) }, label = { Text("Keterangan") }, modifier = Modifier.fillMaxWidth())
+    Button({
+        val type = Type.entries.first { it.account == accounts[account] && it.sign == if (sign == 0) "+" else "-" }
+        save(Tx(old.id, type, amount.toLong(), note.trim(), date))
+    }, Modifier.fillMaxWidth(), enabled = (amount.toLongOrNull() ?: 0) > 0 && note.isNotBlank()) { Text("Simpan transaksi") }
 }
 
 @Composable
-fun Analytics(book: Book) {
-    var period by remember { mutableIntStateOf(0) }
-    val count = if (period == 0) 14 else 12
+fun NumberField(value: String, label: String = "Nominal (Rp)", onChange: (String) -> Unit) = OutlinedTextField(
+    value, { s -> onChange(s.filter { it in '0'..'9' }.take(12)) },
+    label = { Text(label) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+    modifier = Modifier.fillMaxWidth())
+
+@Composable
+fun TableRow(scroll: androidx.compose.foundation.ScrollState, cells: List<String>, action: @Composable RowScope.() -> Unit) {
+    Column(Modifier.horizontalScroll(scroll)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            cells.zip(listOf(40, 70, 50, 130, 120, 160)).forEach { (text, w) -> Text(text, Modifier.width(w.dp).padding(4.dp), fontSize = 12.sp) }
+            action()
+        }
+        HorizontalDivider(Modifier.width(720.dp))
+    }
+}
+
+@Composable
+fun Budgets(book: Book, save: (List<Long>) -> Unit) {
+    val input = remember { mutableStateListOf(*book.budgets.map { it.toString() }.toTypedArray()) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Panel("Anggaran utama") {
+            Text("Isi 0 jika batas tidak digunakan.", fontSize = 12.sp)
+            periods.forEachIndexed { i, n -> NumberField(input[i], "Budget ${n.lowercase()} (Rp)") { input[i] = it } }
+            Button({ save(input.map { it.toLongOrNull() ?: 0 }) }, Modifier.fillMaxWidth()) { Text("Simpan anggaran utama") }
+        }
+        Panel("Ringkasan pemakaian") {
+            periods.forEachIndexed { i, n ->
+                val spent = book.tx.filter { it.type == Type.expense && !parseDate(it.date).toLocalDate().isBefore(start(i)) }.sumOf { it.amount }
+                val limit = book.budgets[i]
+                val used = if (limit > 0) spent.toFloat() / limit else 0f
+                Text("$n: ${rp(spent)} / ${if (limit > 0) rp(limit) else "tanpa batas"}")
+                LinearProgressIndicator(progress = { used.coerceAtMost(1f) }, modifier = Modifier.fillMaxWidth(),
+                    color = if (used >= 0.8f) RED else if (used >= 0.65f) ORANGE else GREEN)
+            }
+        }
+    }
+}
+
+@Composable
+fun Chart(book: Book, period: Int, title: String, plus: Type, minus: Type) {
     val first = start(period)
-    val keys = (count - 1 downTo 0).map {
+    val keys = ((if (period == 0) 13 else 11) downTo 0).map {
         when (period) { 0 -> first.minusDays(it.toLong()); 1 -> first.minusWeeks(it.toLong()); else -> first.minusMonths(it.toLong()) }
     }
-    val inRange = book.tx.filter { start(period, parseDate(it.date).toLocalDate()) in keys }
     fun series(type: Type) = keys.map { k ->
-        inRange.filter { it.type == type && start(period, parseDate(it.date).toLocalDate()) == k }.sumOf { it.amount }
+        book.tx.filter { it.type == type && start(period, parseDate(it.date).toLocalDate()) == k }.sumOf { it.amount }
     }
-    val income = series(Type.income)
-    val expense = series(Type.expense)
-    val top = maxOf(1L, income.max(), expense.max())
-
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            periods.forEachIndexed { i, n -> FilterChip(period == i, { period = i }, { Text(n) }) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("● Masuk ${rp(income.sum())}", color = GREEN)
-            Text("● Keluar ${rp(expense.sum())}", color = RED)
-        }
-        Card {
+    val a = series(plus)
+    val b = series(minus)
+    val top = maxOf(1L, a.max(), b.max())
+    val data = listOf(a to GREEN, b to RED)
+    Panel(title) {
+        Text("Tertinggi ${rp(top.takeIf { a.sum() + b.sum() > 0 } ?: 0)}", fontSize = 11.sp)
             Canvas(Modifier.fillMaxWidth().height(200.dp).padding(16.dp)) {
-                listOf(income to GREEN, expense to RED).forEach { (values, color) ->
+                data.forEach { (values, color) ->
                     val step = size.width / (values.size - 1)
                     fun y(v: Long) = size.height * (1 - v.toFloat() / top)
                     val line = Path().apply {
@@ -258,16 +384,11 @@ fun Analytics(book: Book) {
                     drawPath(line, color, style = Stroke(3.dp.toPx()))
                 }
             }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("${keys.first()}", fontSize = 10.sp)
+            Text("${keys.last()}", fontSize = 10.sp)
         }
-        Text("Pengeluaran per kategori", style = MaterialTheme.typography.titleMedium)
-        val spent = inRange.filter { it.type == Type.expense }
-        val total = spent.sumOf { it.amount }
-        if (total == 0L) Text("Belum ada pengeluaran")
-        spent.groupBy { it.category }.mapValues { e -> e.value.sumOf { it.amount } }
-            .entries.sortedByDescending { it.value }.forEach { (name, value) ->
-                Text("$name • ${rp(value)} (${value * 100 / total}%)")
-                LinearProgressIndicator(progress = { value.toFloat() / total }, modifier = Modifier.fillMaxWidth())
-            }
-        Spacer(Modifier.height(80.dp))
+        Text("● ${plus.label} ${rp(a.sum())}", color = GREEN, fontSize = 12.sp)
+        Text("● ${minus.label} ${rp(b.sum())}", color = RED, fontSize = 12.sp)
     }
 }
