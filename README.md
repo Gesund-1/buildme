@@ -16,3 +16,8 @@ Aplikasi meminta izin notifikasi hanya setelah tombol **Aktifkan notifikasi** di
 
 ## Privasi & catatan
 Data transaksi disimpan lokal pada penyimpanan WebView dan tidak dikirim ke server. Hapus data aplikasi dapat menghapus data keuangan; ekspor backup secara berkala. Versi ini membungkus mesin fitur asli agar perilaku/format data tetap kompatibel, bukan menulis ulang aturan transaksi.
+
+
+## Build compatibility
+
+Java and Kotlin compilation targets are both configured to JVM 17. The GitHub Actions workflow installs JDK 17 and runs `gradle assembleDebug`.
