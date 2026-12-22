@@ -22,6 +22,7 @@ enum class Jenis { TAMBAH, KURANG, TRANSFER }
 
 fun dateFmt() = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
 fun today(): String = dateFmt().format(Date())
+fun daysAgo(n: Int): String = dateFmt().format(Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -n) }.time)
 fun validDate(d: String) = d.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && runCatching { dateFmt().parse(d) }.isSuccess
 fun rp(v: Long): String = "Rp " + NumberFormat.getIntegerInstance(Locale("id", "ID")).format(v)
 
@@ -86,11 +87,20 @@ class Store(context: Context) {
     fun setBudget(cat: String, limit: Long) {
         val old = budget[cat] ?: 0L
         budget = if (limit <= 0) budget - cat else budget + (cat to limit)
-        note("Budget $cat: ${rp(old)} menjadi ${rp(limit)}")
+        note("Budget ${cat.removePrefix("@")}: ${rp(old)} menjadi ${rp(limit)}")
     }
-    fun spent(cat: String) = tx.filter {
-        it.pos == Pos.CASH && it.jenis == Jenis.KURANG && it.cat.equals(cat, true) && it.date.startsWith(today().take(7))
-    }.sumOf { it.amount }
+    // Kunci "@Harian", "@Mingguan", "@Bulanan" = semua pengeluaran; lainnya = per jenis per bulan
+    fun spent(key: String): Long {
+        val now = today()
+        val from = when (key) {
+            "@Harian" -> now
+            "@Mingguan" -> daysAgo((Calendar.getInstance().get(Calendar.DAY_OF_WEEK) + 5) % 7)
+            else -> now.take(7) + "-01"
+        }
+        return tx.filter {
+            it.pos == Pos.CASH && it.jenis == Jenis.KURANG && it.date >= from && it.date <= now && (key.startsWith("@") || it.cat.equals(key, true))
+        }.sumOf { it.amount }
+    }
 }
 
 object Xls {
@@ -105,7 +115,7 @@ object Xls {
             s.addCell(Label(7, i + 1, t.note))
         }
         val b = book.createSheet("Budget", 1)
-        budget.entries.forEachIndexed { i, e -> b.addCell(Label(0, i, e.key)); b.addCell(Num(1, i, e.value.toDouble())) }
+        budget.entries.forEachIndexed { i, e -> b.addCell(Label(0, i, e.key.removePrefix("@"))); b.addCell(Num(1, i, e.value.toDouble())) }
         val r = book.createSheet("Ringkasan", 2)
         Pos.entries.forEachIndexed { i, p -> r.addCell(Label(0, i, p.name)); r.addCell(Num(1, i, balance(tx, p).toDouble())) }
         book.write()
