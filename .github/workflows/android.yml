@@ -13,4 +13,4 @@ jobs:
         with: { gradle-version: '8.10.2' }
       - run: gradle assembleDebug --no-daemon --stacktrace
       - uses: actions/upload-artifact@v6
-        with: { name: finance-arm32-apk, path: app/build/outputs/apk/debug/*.apk }
+        with: { name: MyFinance-apk, path: app/build/outputs/apk/debug/*.apk }
