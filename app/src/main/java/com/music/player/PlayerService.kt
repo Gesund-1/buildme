@@ -27,7 +27,7 @@ object Audio {
     lateinit var player: ExoPlayer
     var eq: Equalizer? = null
     var bass: BassBoost? = null
-    var mode by mutableStateOf("Order")
+    var mode by mutableStateOf("Urut")
     var original by mutableStateOf(true)
     var stopAt by mutableLongStateOf(0L)
     var afterSong by mutableStateOf(false)
@@ -89,13 +89,13 @@ object Audio {
 
     fun nextMode() {
         mode = when (mode) {
-            "Order" -> "Shuffle"
-            "Shuffle" -> "Loop"
-            else -> "Order"
+            "Urut" -> "Acak"
+            "Acak" -> "Ulang"
+            else -> "Urut"
         }
-        player.repeatMode = if (mode == "Loop") Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
-        player.shuffleModeEnabled = mode == "Shuffle"
-        if (mode == "Shuffle") reshuffle()
+        player.repeatMode = if (mode == "Ulang") Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+        player.shuffleModeEnabled = mode == "Acak"
+        if (mode == "Acak") reshuffle()
     }
 
     /** Urutan acak baru yang dimulai dari lagu sekarang, supaya tiap lagu diputar sekali. */

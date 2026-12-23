@@ -13,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -33,7 +34,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -61,22 +64,30 @@ import kotlinx.coroutines.withContext
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val Ink = Color(0xFF17132B)
-private val Purple = Color(0xFF7B2FF7)
-private val Blue = Color(0xFF3D6BFF)
-private val Pale = Color(0xFFE4E2EC)
+private val Ink = Color(0xFFF5F2FF)
+private val Purple = Color(0xFFC77DFF)
+private val Blue = Color(0xFF4CC9F0)
+private val Pink = Color(0xFFFF5D9E)
+private val Pale = Color(0x33FFFFFF)
+private val Card = Color(0xFF2A2064)
+private val Night = Color(0xFF12102E)
+private val Backdrop = Brush.verticalGradient(listOf(Color(0xFF1B1464), Color(0xFF45207A), Night))
+private val Accent = Brush.linearGradient(listOf(Blue, Purple, Pink))
 private const val ALL = "Semua Music"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val bars = SystemBarStyle.light(android.graphics.Color.WHITE, android.graphics.Color.WHITE)
+        val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(bars, bars)
         Audio.init(this)
         setContent {
-            MaterialTheme(lightColorScheme(primary = Purple, secondary = Blue, background = Color.White,
-                surface = Color.White, onSurface = Ink, onBackground = Ink)) {
-                Surface(Modifier.fillMaxSize()) { App() }
+            MaterialTheme(darkColorScheme(primary = Purple, secondary = Blue, background = Night,
+                surface = Card, onPrimary = Night, onSurface = Ink, onBackground = Ink,
+                surfaceContainer = Card, surfaceContainerHigh = Card)) {
+                Surface(Modifier.fillMaxSize(), color = Night, contentColor = Ink) {
+                    Box(Modifier.fillMaxSize().background(Backdrop)) { App() }
+                }
             }
         }
     }
@@ -117,7 +128,7 @@ fun App() {
     }
     Column(Modifier.safeDrawingPadding()) {
         TopBar(equalizer) { equalizer = !equalizer }
-        HorizontalDivider(thickness = 1.5.dp, color = Ink)
+        HorizontalDivider(thickness = 1.dp, color = Pale)
         if (equalizer) EqualizerPage()
         else Home(tracks, loading, selected, { selected = it }, { picker.launch(null) })
     }
@@ -130,7 +141,7 @@ fun TopBar(equalizer: Boolean, toggle: () -> Unit) {
         Image(painterResource(R.drawable.ic_launcher), null, Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)))
         Text("MyMusic", Modifier.weight(1f).padding(start = 14.dp), fontSize = 24.sp)
         val shape = RoundedCornerShape(8.dp)
-        Canvas(Modifier.size(42.dp).clip(shape).border(1.5.dp, Ink, shape).clickable(onClick = toggle)) {
+        Canvas(Modifier.size(42.dp).clip(shape).background(Accent).clickable(onClick = toggle)) {
             val w = size.width
             val line = 2.dp.toPx()
             if (equalizer) {
@@ -162,7 +173,7 @@ fun playList(list: List<Track>, index: Int) {
             .build()
     }
     Audio.player.setMediaItems(items, index, 0L)
-    if (Audio.mode == "Shuffle") Audio.reshuffle()
+    if (Audio.mode == "Acak") Audio.reshuffle()
     Audio.player.prepare()
     Audio.player.play()
 }
@@ -170,7 +181,7 @@ fun playList(list: List<Track>, index: Int) {
 fun togglePlay(list: List<Track>) {
     val p = Audio.player
     if (p.mediaItemCount == 0) {
-        if (list.isNotEmpty()) playList(list, if (Audio.mode == "Shuffle") list.indices.random() else 0)
+        if (list.isNotEmpty()) playList(list, if (Audio.mode == "Acak") list.indices.random() else 0)
     } else if (p.isPlaying) {
         p.pause()
     } else {
@@ -230,7 +241,7 @@ fun Home(tracks: List<Track>, loading: Boolean, selected: String, select: (Strin
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
             val shape = RoundedCornerShape(8.dp)
-            Column(Modifier.width(68.dp).clip(shape).border(1.5.dp, Ink, shape)
+            Column(Modifier.width(68.dp).clip(shape).background(Card).border(1.dp, Purple, shape)
                 .clickable { timerOpen = true }.padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Canvas(Modifier.size(16.dp)) {
@@ -242,12 +253,12 @@ fun Home(tracks: List<Track>, loading: Boolean, selected: String, select: (Strin
                 Text(timerText, fontSize = 11.sp)
             }
             Round(44.dp, { p.seekToPrevious() }) { scale(-1f, 1f) { skipIcon() } }
-            Round(68.dp, { togglePlay(shown) }) { if (playing) pauseIcon() else triangle(.4f, .72f) }
+            Round(68.dp, { togglePlay(shown) }, Accent) { if (playing) pauseIcon() else triangle(.4f, .72f) }
             Round(44.dp, { p.seekToNext() }) { skipIcon() }
             Chip(Audio.mode, Modifier.width(68.dp)) { Audio.nextMode() }
         }
         val box = RoundedCornerShape(10.dp)
-        Column(Modifier.weight(.85f).fillMaxWidth().padding(12.dp).border(1.5.dp, Ink, box).padding(10.dp)) {
+        Column(Modifier.weight(.85f).fillMaxWidth().padding(12.dp).clip(box).background(Card).border(1.dp, Pale, box).padding(10.dp)) {
             Text("Daftar putar", fontSize = 12.sp)
             Row(Modifier.padding(vertical = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Text("Playlist", fontSize = 13.sp)
@@ -269,8 +280,10 @@ fun Home(tracks: List<Track>, loading: Boolean, selected: String, select: (Strin
             LazyColumn(Modifier.weight(1f)) {
                 itemsIndexed(shown) { i, track ->
                     Text("•  ${track.name}",
-                        Modifier.fillMaxWidth().clickable { playList(shown, i) }.padding(vertical = 8.dp),
-                        color = if (track.uri.toString() == current) Purple else Ink,
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                            .background(if (track.uri.toString() == current) Pale else Color.Transparent)
+                            .clickable { playList(shown, i) }.padding(8.dp),
+                        color = if (track.uri.toString() == current) Blue else Ink,
                         fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -282,14 +295,15 @@ fun Home(tracks: List<Track>, loading: Boolean, selected: String, select: (Strin
 @Composable
 fun Chip(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
-    Text(text, modifier.clip(shape).border(1.5.dp, Ink, shape).clickable(onClick = onClick)
+    Text(text, modifier.clip(shape).background(Card).border(1.dp, Purple, shape).clickable(onClick = onClick)
         .padding(horizontal = 8.dp, vertical = 10.dp),
         fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
 }
 
 @Composable
-fun Round(diameter: Dp, onClick: () -> Unit, icon: DrawScope.() -> Unit) {
-    Canvas(Modifier.size(diameter).clip(CircleShape).border(2.dp, Ink, CircleShape).clickable(onClick = onClick), icon)
+fun Round(diameter: Dp, onClick: () -> Unit, fill: Brush = SolidColor(Card), icon: DrawScope.() -> Unit) {
+    Canvas(Modifier.size(diameter).clip(CircleShape).background(fill).border(1.dp, Pale, CircleShape)
+        .clickable(onClick = onClick), icon)
 }
 
 private fun DrawScope.triangle(left: Float, right: Float) {
@@ -299,7 +313,7 @@ private fun DrawScope.triangle(left: Float, right: Float) {
         lineTo(size.width * left, size.height * .7f)
         close()
     }
-    drawPath(path, Ink, style = Stroke(2.dp.toPx()))
+    drawPath(path, Ink)
 }
 
 private fun DrawScope.skipIcon() {
@@ -351,12 +365,17 @@ fun Disc(title: String, modifier: Modifier) {
         listOf(margin to low, size.width - margin - barWidth to high).forEach { (x, level) ->
             val h = barHeight / segments
             repeat(segments) { i ->
-                val color = if (i < level * segments) lerp(Blue, Purple, i / segments.toFloat()) else Pale
+                val color = when {
+                    i >= level * segments -> Pale
+                    i < 8 -> lerp(Blue, Purple, i / 8f)
+                    else -> lerp(Purple, Pink, (i - 8) / 8f)
+                }
                 drawRect(color, Offset(x, c.y + barHeight / 2 - (i + 1) * h), Size(barWidth, h * 0.7f))
             }
         }
 
-        drawCircle(Ink, r, c, style = Stroke(2.dp.toPx()))
+        drawCircle(Pale, r, c)
+        drawCircle(Accent, r, c, style = Stroke(5.dp.toPx()))
         val d = r * 0.56f
         rotate(angle, c) {
             drawCircle(Color.Black, d, c)
@@ -374,6 +393,7 @@ fun Disc(title: String, modifier: Modifier) {
 
         paint.textSize = textSize
         paint.color = Ink.toArgb()
+        paint.isFakeBoldText = true
         paint.textAlign = android.graphics.Paint.Align.CENTER
         val radius = r + gap
         val sweep = 1.92f // sekitar 110 derajat
