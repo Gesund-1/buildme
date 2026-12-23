@@ -1,28 +1,19 @@
-name: Build Menara Aether Android APK
-on:
-  workflow_dispatch:
-  push:
-    branches: [main, master]
+name: Build APK
+on: [push, workflow_dispatch]
 jobs:
-  export:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Export Godot project
-        uses: firebelley/godot-export@v6
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
-          godot-version: 4.3.0
-          export-templates: true
-          presets: Android
-          project-path: .
-          archive: false
-      - name: Prepare APK
-        run: |
-          mkdir -p build
-          find . -type f -name '*.apk' -not -path './build/*' -exec cp {} build/MenaraAether.apk \;
-          test -f build/MenaraAether.apk
-      - uses: actions/upload-artifact@v4
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
         with:
-          name: MenaraAether-Android-APK
-          path: build/MenaraAether.apk
-          if-no-files-found: error
+          gradle-version: '8.10.2'
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v6
+        with:
+          name: MyMusic-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
