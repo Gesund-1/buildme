@@ -1,0 +1,34 @@
+[
+  {
+    "id": 1,
+    "name": "Tebasan Api",
+    "unlock_level": 1,
+    "mp": 8,
+    "cooldown": 4,
+    "multiplier": 1.6
+  },
+  {
+    "id": 2,
+    "name": "Nova Es",
+    "unlock_level": 5,
+    "mp": 15,
+    "cooldown": 8,
+    "multiplier": 1.8
+  },
+  {
+    "id": 3,
+    "name": "Badai Petir",
+    "unlock_level": 10,
+    "mp": 25,
+    "cooldown": 14,
+    "multiplier": 2.5
+  },
+  {
+    "id": 4,
+    "name": "Meteor Langit",
+    "unlock_level": 20,
+    "mp": 45,
+    "cooldown": 40,
+    "multiplier": 6
+  }
+]

@@ -1,0 +1,52 @@
+[
+  {
+    "stage": 5,
+    "name": "Raja Lendir",
+    "signature_attack": "membelah menjadi lendir kecil"
+  },
+  {
+    "stage": 10,
+    "name": "Ent Purba",
+    "signature_attack": "akar menyembul berbaris"
+  },
+  {
+    "stage": 15,
+    "name": "Ratu Laba-laba",
+    "signature_attack": "telur dan jaring luas"
+  },
+  {
+    "stage": 20,
+    "name": "Golem Kristal",
+    "signature_attack": "pantulan sinar"
+  },
+  {
+    "stage": 25,
+    "name": "Firaun Pasir",
+    "signature_attack": "badai pasir dan panggil mumi"
+  },
+  {
+    "stage": 30,
+    "name": "Naga Bara",
+    "signature_attack": "napas api menyapu"
+  },
+  {
+    "stage": 35,
+    "name": "Mammoth Es",
+    "signature_attack": "seruduk dan runtuhan es"
+  },
+  {
+    "stage": 40,
+    "name": "Ratu Salju",
+    "signature_attack": "cincin peluru es"
+  },
+  {
+    "stage": 45,
+    "name": "Jenderal Bayangan",
+    "signature_attack": "kloning diri"
+  },
+  {
+    "stage": 50,
+    "name": "Raja Hampa",
+    "signature_attack": "3 fase, lubang hitam"
+  }
+]
