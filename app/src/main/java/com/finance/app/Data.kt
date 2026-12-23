@@ -50,8 +50,11 @@ class Store(context: Context) {
     var log by mutableStateOf(listOf<String>()); private set
 
     init {
-        if (file.baseFile.exists()) runCatching {
-            val o = JSONObject(String(file.readFully()))
+        if (file.baseFile.exists()) runCatching { load(JSONObject(String(file.readFully()))) }
+            .onFailure { file.baseFile.copyTo(File(context.filesDir, "data.bak"), true) }
+    }
+
+    fun load(o: JSONObject) {
             val a = o.getJSONArray("tx")
             tx = (0 until a.length()).map { i ->
                 val t = a.getJSONObject(i)
@@ -62,26 +65,28 @@ class Store(context: Context) {
             budget = b.keys().asSequence().associateWith { b.getLong(it) }
             val l = o.getJSONArray("log")
             log = (0 until l.length()).map { l.getString(it) }
-        }.onFailure { file.baseFile.copyTo(File(context.filesDir, "data.bak"), true) }
+        tx = tx.sortedBy { it.date }
     }
+
+    fun snapshot(): JSONObject = JSONObject().put("tx", JSONArray(tx.map { it.json() })).put("budget", JSONObject(budget)).put("log", JSONArray(log))
 
     fun note(message: String) {
         log = listOf(SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date()) + "  " + message) + log.take(499)
-        val o = JSONObject().put("tx", JSONArray(tx.map { it.json() })).put("budget", JSONObject(budget)).put("log", JSONArray(log))
+        val o = snapshot()
         val out = file.startWrite()
         try { out.write(o.toString().toByteArray()); file.finishWrite(out) } catch (e: Exception) { file.failWrite(out); throw e }
     }
 
     fun put(t: Tx) {
         val old = tx.find { it.id == t.id }
-        tx = (tx.filter { it.id != t.id } + t).sortedByDescending { it.date }
+        tx = (tx.filter { it.id != t.id } + t).sortedBy { it.date }
         note(if (old == null) "Tambah: ${t.info()}" else "Ubah: ${old.info()} menjadi ${t.info()}")
     }
     fun delete(t: Tx) { tx = tx.filter { it.id != t.id }; note("Hapus: ${t.info()}") }
     fun add(list: List<Tx>) {
         val ids = tx.map { it.id }.toSet()
         val fresh = list.distinctBy { it.id }.filter { it.id !in ids }
-        tx = (tx + fresh).sortedByDescending { it.date }
+        tx = (tx + fresh).sortedBy { it.date }
         note("Impor ${fresh.size} transaksi")
     }
     fun setBudget(cat: String, limit: Long) {
@@ -107,9 +112,11 @@ object Xls {
     fun write(out: OutputStream, tx: List<Tx>, budget: Map<String, Long>) {
         val book = Workbook.createWorkbook(out)
         val s = book.createSheet("Transaksi", 0)
-        listOf("ID", "Tanggal", "Pos", "Jenis", "Tujuan", "Nominal", "Kategori", "Catatan").forEachIndexed { c, v -> s.addCell(Label(c, 0, v)) }
+        listOf("No", "Tanggal", "Pos", "Jenis", "Tujuan", "Nominal", "Kategori", "Catatan", "ID").forEachIndexed { c, v -> s.addCell(Label(c, 0, v)) }
         tx.forEachIndexed { i, t ->
-            listOf(t.id, t.date, t.pos.name, t.jenis.name, t.to?.name.orEmpty()).forEachIndexed { c, v -> s.addCell(Label(c, i + 1, v)) }
+            listOf(t.date, t.pos.name, t.jenis.name, t.to?.name.orEmpty()).forEachIndexed { c, v -> s.addCell(Label(c + 1, i + 1, v)) }
+            s.addCell(Num(0, i + 1, i + 1.0))
+            s.addCell(Label(8, i + 1, t.id))
             s.addCell(Num(5, i + 1, t.amount.toDouble()))
             s.addCell(Label(6, i + 1, t.cat))
             s.addCell(Label(7, i + 1, t.note))
@@ -137,7 +144,7 @@ object Xls {
                     val jenis = Jenis.valueOf(v(3).uppercase(Locale.US))
                     val to = if (jenis == Jenis.TRANSFER) Pos.valueOf(v(4).uppercase(Locale.US)) else null
                     require(amount > 0 && validDate(date) && to != pos)
-                    Tx(v(0).ifEmpty { UUID.randomUUID().toString() }, date, pos, jenis, to, amount, v(6), v(7))
+                    Tx((if (s.getCell(0, 0).contents == "No") v(8) else v(0)).ifEmpty { UUID.randomUUID().toString() }, date, pos, jenis, to, amount, v(6), v(7))
                 }.getOrElse { bad++; null }
             }
             return list to bad

@@ -10,9 +10,9 @@ android {
         applicationId = "com.finance.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
-        ndk { abiFilters += "armeabi-v7a" }
+        versionCode = 3
+        versionName = "2.0"
+        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
     }
     // Kunci debug tetap, agar APK baru bisa menimpa yang lama tanpa hapus data
     signingConfigs.getByName("debug") {
