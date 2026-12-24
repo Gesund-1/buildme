@@ -2,6 +2,11 @@ package com.myvault
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.view.animation.OvershootInterpolator
+import java.util.Calendar
+import java.util.Locale
 import android.content.ContentValues
 import android.content.Context
 import android.content.res.Configuration
@@ -60,6 +65,8 @@ class MainActivity : Activity() {
         if (db == null) db = JSONObject(prefs.getString("db", null)
             ?: """{"cats":["To Do","Ide"],"notes":[],"bm":[],"rl":[]}""")
         if (!db!!.has("ck")) db!!.put("ck", JSONArray())
+        if (!db!!.has("ag")) db!!.put("ag", JSONArray())
+        Reminder.sync(this)
         tab = prefs.getInt("tab", 0)
         inSettings = state?.getBoolean("settings") ?: false
         window.statusBarColor = if (dark) bgColor else accent
@@ -69,11 +76,11 @@ class MainActivity : Activity() {
 
     private fun arr(k: String) = db!!.getJSONArray(k)
     private fun cats() = List(arr("cats").length()) { arr("cats").getString(it) }
-    private fun save() = prefs.edit().putString("db", db.toString()).apply()
+    private fun save() { prefs.edit().putString("db", db.toString()).apply(); Reminder.sync(this) }
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
     private fun shape(fill: Int, radius: Int) = GradientDrawable().apply {
-        setColor(fill); cornerRadius = radius.dp.toFloat(); setStroke(1.dp, accent)
+        setColor(fill); cornerRadius = radius.dp.toFloat(); setStroke(1.dp, (accent and 0x00FFFFFF) or 0x55000000)
     }
     private fun box(vertical: Boolean = true) = LinearLayout(this).apply {
         orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
@@ -89,6 +96,7 @@ class MainActivity : Activity() {
             background = shape(if (on) accent else cardColor, 22)
             setPadding(14.dp, 9.dp, 14.dp, 9.dp)
             setOnClickListener { click() }
+            press()
         }
     private fun input(h: String, lines: Int = 1) = EditText(this).apply {
         hint = h; textSize = 15f
@@ -109,36 +117,51 @@ class MainActivity : Activity() {
         web?.destroy(); web = null
         val lastY = if (shownTab == tab) scroll?.scrollY ?: 0 else 0
         scroll = null
+        val key = "$tab|${page != null}|$inSettings"
         val root = box().apply { setBackgroundColor(bgColor) }
         val head = box(false).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(10.dp, 8.dp, 10.dp, 8.dp) }
-        head.add(label("☑ MyVault", 20f, accent), -2)
+        head.add(iconBtn(R.drawable.ic_logo) {}, 36.dp, 36.dp)
+        head.add(label("MyVault", 20f, accent), -2)
         if (page != null) head.add(chip(if (tab == 1) "Bookmarks" else "Read Later") { page = null; render() }, -2)
         else if (inSettings) head.add(chip("Kembali") { inSettings = false; render() }, -2)
         head.add(View(this), 0, 1, 1f)
-        head.add(chip(if (dark) "☀ Tema" else "🌙 Tema") {
+        head.add(iconBtn(if (dark) R.drawable.ic_sun else R.drawable.ic_moon) {
             prefs.edit().putBoolean("dark", !dark).apply(); recreate()
-        }, -2)
-        if (page == null) head.add(chip("⚙", inSettings) { inSettings = true; render() }, -2)
+        }, 38.dp, 38.dp)
+        if (page == null) head.add(iconBtn(R.drawable.ic_settings) { inSettings = true; render() }, 38.dp, 38.dp)
         root.add(head)
         if (page != null) preview(root) else if (inSettings) settings(root) else {
             val tabs = box(false)
-            listOf("Notes", "Bookmarks", "Read Later", "Checklist").forEachIndexed { i, s ->
-                tabs.add(chip(s, tab == i) { tab = i; editing = null; prefs.edit().putInt("tab", i).apply(); render() }
-                    .apply { textSize = 12f; maxLines = 1; setPadding(2.dp, 10.dp, 2.dp, 10.dp) }, 0, -2, 1f)
+            val bar = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(tabs) }
+            listOf("Notes", "Bookmarks", "Read Later", "Checklist", "Planner").forEachIndexed { n, name ->
+                val t = chip(name, tab == n) { tab = n; editing = null; prefs.edit().putInt("tab", n).apply(); render() }
+                tabs.add(t, -2)
+                if (tab == n) bar.post { bar.scrollTo(t.left - 80.dp, 0) }
             }
-            root.add(tabs)
+            root.add(bar)
             val body = box().apply { setPadding(10.dp, 4.dp, 10.dp, 24.dp) }
-            body.add(label(listOf("Catatan", "Bookmarks", "Read Later", "Workspace Checklist")[tab], 24f).apply { gravity = Gravity.CENTER })
-            when (tab) { 0 -> notes(body); 3 -> checklist(body); else -> links(body, if (tab == 1) "bm" else "rl") }
+            body.add(label(listOf("Catatan", "Bookmarks", "Read Later", "Workspace Checklist", "Planner")[tab], 24f).apply { gravity = Gravity.CENTER })
+            when (tab) { 0 -> notes(body); 3 -> checklist(body); 4 -> planner(body); else -> links(body, if (tab == 1) "bm" else "rl") }
             val sv = ScrollView(this).apply { addView(body) }
             scroll = sv; shownTab = tab
-            root.add(sv, -1, 0, 1f)
+            if (key != shownKey) animateIn(body)
+            val frame = FrameLayout(this).apply { addView(sv) }
+            if (tab == 4) {
+                val fab = iconBtn(R.drawable.ic_add, bgColor) { agendaForm(null) }.apply {
+                    background = shape(accent, 30); elevation = 8.dp.toFloat(); setPadding(16.dp, 16.dp, 16.dp, 16.dp)
+                    if (key != shownKey) { scaleX = 0f; scaleY = 0f; animate().scaleX(1f).scaleY(1f).setStartDelay(200).setInterpolator(OvershootInterpolator()) }
+                }
+                frame.addView(fab, FrameLayout.LayoutParams(60.dp, 60.dp, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, 20.dp, 20.dp) })
+            }
+            root.add(frame, -1, 0, 1f)
             sv.post { sv.scrollTo(0, lastY) }
         }
+        if (key != shownKey && (page != null || inSettings)) { root.alpha = 0f; root.animate().alpha(1f).setDuration(300) }
+        shownKey = key
         setContentView(root)
     }
 
-    private fun formCard() = box().apply { background = shape(cardColor, 14); setPadding(10.dp, 10.dp, 10.dp, 10.dp) }
+    private fun formCard() = box().apply { background = shape(cardColor, 18); elevation = 3.dp.toFloat(); setPadding(10.dp, 10.dp, 10.dp, 10.dp) }
 
     private fun notes(body: LinearLayout) {
         val form = formCard()
@@ -212,9 +235,11 @@ class MainActivity : Activity() {
         if (open != null) row.add(chip("open", false, open), -2)
         else if (cat.isNotEmpty()) row.add(chip(cat) {}, -2)
         row.add(View(context), 0, 1, 1f)
-        row.add(label("🗑", 20f).apply {
-            setPadding(8.dp, 4.dp, 4.dp, 4.dp)
-            setOnClickListener { confirm("Hapus \"$title\"?") { arr(key).remove(i); save(); render() } }
+        val self = this
+        row.add(iconBtn(R.drawable.ic_delete) {
+            confirm("Hapus \"$title\"?") {
+                self.animate().alpha(0f).scaleX(.7f).scaleY(.7f).setDuration(220).withEndAction { arr(key).remove(i); save(); render() }
+            }
         }, -2)
         add(row)
     }
@@ -263,9 +288,7 @@ class MainActivity : Activity() {
         fun button(s: String, click: () -> Unit) = chip(s, false, click).apply {
             background = fill(blue, blue); setTextColor(android.graphics.Color.WHITE)
         }
-        fun icon(s: String, color: Int, click: () -> Unit) = label(s, 18f, color).apply {
-            gravity = Gravity.CENTER; setPadding(6.dp, 6.dp, 6.dp, 6.dp); setOnClickListener { click() }
-        }
+        fun icon(res: Int, color: Int, click: () -> Unit) = iconBtn(res, color, click)
         fun cell(row: LinearLayout, v: View, w: Int, color: Int, weight: Float = 0f, vw: Int = -1) {
             val f = FrameLayout(this).apply { background = fill(color); minimumHeight = 46.dp }
             f.addView(v, FrameLayout.LayoutParams(vw, -2, Gravity.CENTER))
@@ -289,8 +312,9 @@ class MainActivity : Activity() {
             val items = cat.getJSONArray("items")
             val table = box().apply { background = fill(surface) }
             val bar = box(false).apply { gravity = Gravity.CENTER_VERTICAL }
-            bar.add(label("📁 " + cat.getString("n"), 16f), 0, -2, 1f)
-            bar.add(icon("🗑", muted) { confirm("Hapus kategori ini beserta semua tugasnya?") { all.remove(k); changed() } }, -2)
+            bar.add(icon(R.drawable.ic_folder, blue) {}, -2)
+            bar.add(label(cat.getString("n"), 16f), 0, -2, 1f)
+            bar.add(icon(R.drawable.ic_delete, muted) { confirm("Hapus kategori ini beserta semua tugasnya?") { all.remove(k); changed() } }, -2)
             table.addView(bar)
             val header = box(false)
             listOf("NO" to 34, "STATUS" to 56, "TUGAS" to 0, "AKSI" to 74).forEach { (s, w) ->
@@ -323,8 +347,8 @@ class MainActivity : Activity() {
                     if (done) t.paintFlags = t.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
                     cell(row, t, 0, bg, 1f)
                     val actions = box(false).apply { gravity = Gravity.CENTER }
-                    actions.addView(icon("✎", muted) { editing = item; render() })
-                    actions.addView(icon("🗑", muted) { confirm("Hapus tugas ini?") { items.remove(i); changed() } })
+                    actions.addView(icon(R.drawable.ic_edit, muted) { editing = item; render() })
+                    actions.addView(icon(R.drawable.ic_delete, muted) { confirm("Hapus tugas ini?") { items.remove(i); changed() } })
                     cell(row, actions, 74, bg)
                 }
                 table.addView(row)
@@ -360,7 +384,7 @@ class MainActivity : Activity() {
         options(look, "Ukuran teks", "font", 100, listOf("Kecil" to 85, "Normal" to 100, "Besar" to 115))
         options(look, "Kartu per baris", "cols", 2, listOf("1" to 1, "2" to 2))
         val data = section("Backup & Restore (SQLite)")
-        data.add(label("Catatan, kategori, bookmarks, read later, dan checklist."))
+        data.add(label("Catatan, kategori, bookmarks, read later, checklist, dan planner."))
         data.add(chip("Backup semua data", true) {
             startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, "myvault-backup.sqlite"), 2)
@@ -377,12 +401,12 @@ class MainActivity : Activity() {
         })
         other.add(chip("Hapus semua data") {
             confirm("Hapus semua catatan, bookmarks, read later, dan checklist? Tidak bisa dibatalkan.") {
-                listOf("notes", "bm", "rl", "ck").forEach { db!!.put(it, JSONArray()) }
+                listOf("notes", "bm", "rl", "ck", "ag").forEach { db!!.put(it, JSONArray()) }
                 db!!.put("cats", JSONArray(listOf("To Do", "Ide")))
                 filter = ""; save(); toast("Semua data dihapus")
             }
         })
-        other.add(label("MyVault versi 1.2", 12f))
+        other.add(label("MyVault versi 1.3", 12f))
         root.add(ScrollView(this).apply { addView(body) }, -1, 0, 1f)
     }
 
@@ -390,7 +414,8 @@ class MainActivity : Activity() {
     private val flat = listOf(
         Triple("notes", "notes", listOf("t", "b", "c")),
         Triple("bookmarks", "bm", listOf("t", "u")),
-        Triple("read_later", "rl", listOf("t", "u", "x")))
+        Triple("read_later", "rl", listOf("t", "u", "x")),
+        Triple("agenda", "ag", listOf("id", "d", "h", "t", "n", "r")))
 
     private fun rows(s: SQLiteDatabase, sql: String, args: Array<String>? = null): List<JSONObject> =
         s.rawQuery(sql, args).use { q ->
@@ -416,7 +441,7 @@ class MainActivity : Activity() {
             out.put("ck", ck)
             // file checklist lama hanya punya categories dan items
             if ("notes" in tables) {
-                flat.forEach { (table, key, _) -> out.put(key, JSONArray(rows(s, "SELECT * FROM $table"))) }
+                flat.forEach { (table, key, _) -> if (table in tables) out.put(key, JSONArray(rows(s, "SELECT * FROM $table"))) }
                 out.put("cats", JSONArray(rows(s, "SELECT name FROM note_categories").map { it.getString("name") }))
             }
             out
@@ -470,6 +495,135 @@ class MainActivity : Activity() {
             }
         } catch (e: Exception) {
             toast("Gagal: file tidak valid atau tidak bisa diakses")
+        }
+    }
+
+    private var shownKey = ""
+    private var slide = 0
+    private val month = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1) }
+    private val months = "Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember".split(" ")
+    private fun iso(y: Int, m: Int, d: Int) = "%04d-%02d-%02d".format(Locale.US, y, m + 1, d)
+    private val today = Calendar.getInstance().let { iso(it.get(Calendar.YEAR), it.get(Calendar.MONTH), it.get(Calendar.DAY_OF_MONTH)) }
+    private var selected = today
+    private fun nice(d: String) = d.split("-").let { "${it[2].toInt()} ${months[it[1].toInt() - 1]} ${it[0]}" }
+
+    private fun View.press() = setOnTouchListener { v, e ->
+        val to = if (e.actionMasked == MotionEvent.ACTION_DOWN) .92f else 1f
+        if (e.actionMasked != MotionEvent.ACTION_MOVE) v.animate().scaleX(to).scaleY(to).setStartDelay(0).setDuration(90)
+        false
+    }
+    private fun iconBtn(res: Int, color: Int = accent, click: () -> Unit) = ImageView(this).apply {
+        setImageResource(res); setColorFilter(color); setPadding(6.dp, 6.dp, 6.dp, 6.dp)
+        setOnClickListener { click() }
+        press()
+    }
+    private fun animateIn(group: ViewGroup) {
+        for (n in 0 until group.childCount) group.getChildAt(n).apply {
+            alpha = 0f; translationY = 28.dp.toFloat()
+            animate().alpha(1f).translationY(0f).setStartDelay(n * 50L).setDuration(280)
+        }
+    }
+
+    private fun planner(body: LinearLayout) {
+        val all = List(arr("ag").length()) { arr("ag").getJSONObject(it) }.sortedBy { it.getString("d") + it.getString("h") }
+        val y = month.get(Calendar.YEAR)
+        val m = month.get(Calendar.MONTH)
+        val cal = formCard()
+        val head = box(false).apply { gravity = Gravity.CENTER_VERTICAL }
+        head.add(iconBtn(R.drawable.ic_left) { month.add(Calendar.MONTH, -1); slide = -1; render() }, 40.dp, 40.dp)
+        head.add(label("${months[m]} $y", 18f).apply { gravity = Gravity.CENTER }, 0, -2, 1f)
+        head.add(iconBtn(R.drawable.ic_right) { month.add(Calendar.MONTH, 1); slide = 1; render() }, 40.dp, 40.dp)
+        cal.addView(head)
+        val offset = (month.get(Calendar.DAY_OF_WEEK) + 5) % 7
+        val max = month.getActualMaximum(Calendar.DAY_OF_MONTH)
+        val names = box(false)
+        "Sen Sel Rab Kam Jum Sab Min".split(" ").forEach {
+            names.addView(label(it, 11f, accent).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        cal.addView(names)
+        for (week in 0 until (offset + max + 6) / 7) {
+            val row = box(false)
+            for (col in 0..6) {
+                val day = week * 7 + col - offset + 1
+                val cell = box().apply { gravity = Gravity.CENTER_HORIZONTAL }
+                if (day in 1..max) {
+                    val date = iso(y, m, day)
+                    val num = label("$day", 13f, if (date == selected) bgColor else textColor).apply {
+                        gravity = Gravity.CENTER
+                        if (date == selected) background = shape(accent, 20) else if (date == today) background = shape(cardColor, 20)
+                    }
+                    cell.addView(num, LinearLayout.LayoutParams(34.dp, 34.dp))
+                    if (all.any { it.getString("d") == date }) cell.addView(View(this).apply { background = shape(0xFFD9822B.toInt(), 4) },
+                        LinearLayout.LayoutParams(7.dp, 7.dp))
+                    cell.setOnClickListener { selected = date; render() }
+                    cell.press()
+                }
+                row.addView(cell, LinearLayout.LayoutParams(0, 46.dp, 1f))
+            }
+            cal.addView(row)
+        }
+        if (slide != 0) { cal.translationX = slide * 160f; cal.alpha = 0f; cal.animate().translationX(0f).alpha(1f); slide = 0 }
+        body.add(cal)
+        fun list(title: String, items: List<JSONObject>, showDate: Boolean) {
+            body.add(label(title, 17f, accent))
+            if (items.isEmpty()) body.add(label("Belum ada agenda."))
+            items.forEach { a ->
+                val card = formCard().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                val info = box()
+                info.add(label((if (showDate) nice(a.getString("d")) + ", " else "") + a.getString("h") + "  •  " + a.getString("t"), 15f))
+                if (a.optString("n").isNotEmpty()) info.add(label(a.getString("n"), 13f))
+                card.add(info, 0, -2, 1f)
+                card.add(iconBtn(R.drawable.ic_edit) { agendaForm(a) }, -2)
+                card.add(iconBtn(R.drawable.ic_delete) {
+                    confirm("Hapus agenda ini?") {
+                        for (n in arr("ag").length() - 1 downTo 0) if (arr("ag").getJSONObject(n) === a) arr("ag").remove(n)
+                        save(); render()
+                    }
+                }, -2)
+                body.add(card)
+            }
+        }
+        list("Agenda ${nice(selected)}", all.filter { it.getString("d") == selected }, false)
+        val next = all.filter { it.getString("d") > today && it.getString("d") != selected }.take(5)
+        if (next.isNotEmpty()) list("Akan datang", next, true)
+    }
+
+    private fun agendaForm(old: JSONObject?) {
+        var date = old?.getString("d") ?: selected
+        var time = old?.getString("h") ?: "09:00"
+        val v = box().apply { setPadding(20.dp, 8.dp, 20.dp, 8.dp) }
+        val title = input("Judul agenda ...").apply { setText(old?.optString("t") ?: "") }
+        val dateBtn = chip("Tanggal: ${nice(date)}") {}
+        dateBtn.setOnClickListener {
+            val d = date.split("-").map { it.toInt() }
+            DatePickerDialog(this, { _, yy, mm, dd -> date = iso(yy, mm, dd); dateBtn.text = "Tanggal: ${nice(date)}" }, d[0], d[1] - 1, d[2]).show()
+        }
+        val timeBtn = chip("Jam: $time") {}
+        timeBtn.setOnClickListener {
+            val h = time.split(":").map { it.toInt() }
+            TimePickerDialog(this, { _, hh, mm -> time = "%02d:%02d".format(Locale.US, hh, mm); timeBtn.text = "Jam: $time" }, h[0], h[1], true).show()
+        }
+        val note = input("Catatan ...", 2).apply { setText(old?.optString("n") ?: "") }
+        val values = listOf("-1", "0", "10", "30", "60", "1440")
+        val remind = spinner(listOf("Tanpa pengingat", "Tepat waktu", "10 menit sebelumnya", "30 menit sebelumnya", "1 jam sebelumnya", "1 hari sebelumnya"))
+        remind.setSelection(values.indexOf(old?.optString("r") ?: "30").coerceAtLeast(0))
+        listOf(title, dateBtn, timeBtn, note).forEach { v.add(it) }
+        v.add(remind, -1, 48.dp)
+        val dialog = AlertDialog.Builder(this).setTitle(if (old == null) "Tambah Agenda" else "Edit Agenda")
+            .setView(ScrollView(this).apply { addView(v) }).setNegativeButton("Batal", null).setPositiveButton("Simpan", null).create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if (title.text.isBlank()) toast("Judul masih kosong") else {
+                val a = old ?: JSONObject().put("id", "${System.currentTimeMillis() / 1000 % 1000000000}").also { arr("ag").put(it) }
+                a.put("t", title.text.toString().trim()).put("n", note.text.toString().trim())
+                    .put("d", date).put("h", time).put("r", values[remind.selectedItemPosition])
+                selected = date
+                val d = date.split("-").map { it.toInt() }
+                month.set(d[0], d[1] - 1, 1)
+                save(); dialog.dismiss(); render()
+                if (Build.VERSION.SDK_INT >= 33 && values[remind.selectedItemPosition] != "-1")
+                    requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 3)
+            }
         }
     }
 
