@@ -221,7 +221,7 @@ class MainActivity : Activity() {
         val cols = prefs.getInt("cols", 2)
         ids.reversed().chunked(cols).forEach { pair ->
             val row = box(false)
-            pair.forEach { row.add(make(it), 0, -1, 1f) }
+            pair.forEach { row.add(make(it), 0, if (pair.size < cols) -2 else -1, 1f) }
             if (pair.size < cols) row.add(View(this), 0, 1, 1f)
             body.add(row)
         }
@@ -406,7 +406,7 @@ class MainActivity : Activity() {
                 filter = ""; save(); toast("Semua data dihapus")
             }
         })
-        other.add(label("MyVault versi 1.3", 12f))
+        other.add(label("MyVault versi 1.4", 12f))
         root.add(ScrollView(this).apply { addView(body) }, -1, 0, 1f)
     }
 
