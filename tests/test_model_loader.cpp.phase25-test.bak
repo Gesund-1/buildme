@@ -1,0 +1,250 @@
+#include "model_loader.h"
+
+#include <cstdio>
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <vector>
+
+using namespace nm;
+
+static int passed = 0;
+static int failed = 0;
+
+void check(bool condition, const std::string& name) {
+    if (condition) {
+        std::cout << "[PASS] " << name << "\n";
+        ++passed;
+    } else {
+        std::cout << "[FAIL] " << name << "\n";
+        ++failed;
+    }
+}
+
+ModelConfig make_config() {
+    ModelConfig config;
+
+    config.vocab_size = 32000;
+    config.hidden_size = 128;
+    config.num_layers = 4;
+    config.num_heads = 4;
+    config.num_kv_heads = 2;
+    config.intermediate_size = 352;
+    config.context_length = 512;
+
+    return config;
+}
+
+void test_config_validation() {
+    ModelConfig config = make_config();
+
+    check(
+        ModelLoader::validate_config(config),
+        "Valid model configuration"
+    );
+
+    config.num_heads = 0;
+
+    check(
+        !ModelLoader::validate_config(config),
+        "Reject zero attention heads"
+    );
+
+    config = make_config();
+    config.hidden_size = 127;
+
+    check(
+        !ModelLoader::validate_config(config),
+        "Reject incompatible hidden size"
+    );
+
+    config = make_config();
+    config.num_kv_heads = 3;
+
+    check(
+        !ModelLoader::validate_config(config),
+        "Reject incompatible KV heads"
+    );
+}
+
+void test_save_load() {
+    const std::string path = "build/test_model.nm";
+
+    ModelConfig original_config = make_config();
+
+    std::vector<ModelTensor> original_tensors;
+
+    original_tensors.emplace_back(
+        "embedding.weight",
+        Tensor(
+            {2, 3},
+            std::vector<float>{
+                0.1f, 0.2f, 0.3f,
+                0.4f, 0.5f, 0.6f
+            }
+        )
+    );
+
+    original_tensors.emplace_back(
+        "attention_norm.weight",
+        Tensor(
+            {3},
+            std::vector<float>{
+                1.0f, 1.1f, 1.2f
+            }
+        )
+    );
+
+    std::string error;
+
+    bool saved = ModelLoader::save(
+        path,
+        original_config,
+        original_tensors,
+        &error
+    );
+
+    check(saved, "Model save");
+
+    ModelConfig loaded_config;
+
+    std::vector<ModelTensor> loaded_tensors;
+
+    bool loaded = ModelLoader::load(
+        path,
+        loaded_config,
+        loaded_tensors,
+        &error
+    );
+
+    check(loaded, "Model load");
+
+    if (loaded) {
+        check(
+            loaded_config.vocab_size == original_config.vocab_size &&
+            loaded_config.hidden_size == original_config.hidden_size &&
+            loaded_config.num_layers == original_config.num_layers &&
+            loaded_config.num_heads == original_config.num_heads &&
+            loaded_config.num_kv_heads == original_config.num_kv_heads &&
+            loaded_config.intermediate_size == original_config.intermediate_size &&
+            loaded_config.context_length == original_config.context_length,
+            "Model configuration preserved"
+        );
+
+        check(
+            loaded_tensors.size() == original_tensors.size(),
+            "Tensor count preserved"
+        );
+
+        if (loaded_tensors.size() == 2) {
+            check(
+                loaded_tensors[0].name == "embedding.weight",
+                "First tensor name preserved"
+            );
+
+            check(
+                loaded_tensors[0].value.shape() ==
+                    original_tensors[0].value.shape(),
+                "Tensor shape preserved"
+            );
+
+            check(
+                loaded_tensors[0].value.data() ==
+                    original_tensors[0].value.data(),
+                "Tensor weights preserved"
+            );
+
+            check(
+                loaded_tensors[1].name == "attention_norm.weight" &&
+                loaded_tensors[1].value.data() ==
+                    original_tensors[1].value.data(),
+                "Second tensor preserved"
+            );
+        }
+    } else {
+        std::cout << "Load error: " << error << "\n";
+    }
+
+    std::remove(path.c_str());
+}
+
+void test_invalid_file() {
+    ModelConfig config;
+    std::vector<ModelTensor> tensors;
+    std::string error;
+
+    check(
+        !ModelLoader::load(
+            "build/does_not_exist.nm",
+            config,
+            tensors,
+            &error
+        ),
+        "Reject missing model file"
+    );
+}
+
+void test_corrupted_magic() {
+    const std::string path = "build/corrupt_model.nm";
+
+    {
+        std::ofstream file(path, std::ios::binary);
+        file << "INVALID!";
+        file.close();
+    }
+
+    ModelConfig config;
+    std::vector<ModelTensor> tensors;
+    std::string error;
+
+    check(
+        !ModelLoader::load(path, config, tensors, &error),
+        "Reject invalid model magic"
+    );
+
+    std::remove(path.c_str());
+}
+
+void test_duplicate_names() {
+    ModelConfig config = make_config();
+
+    std::vector<ModelTensor> tensors;
+
+    tensors.emplace_back(
+        "duplicate",
+        Tensor({2}, std::vector<float>{1.0f, 2.0f})
+    );
+
+    tensors.emplace_back(
+        "duplicate",
+        Tensor({2}, std::vector<float>{3.0f, 4.0f})
+    );
+
+    check(
+        !ModelLoader::save(
+            "build/duplicate_model.nm",
+            config,
+            tensors
+        ),
+        "Reject duplicate tensor names"
+    );
+
+    std::remove("build/duplicate_model.nm");
+}
+
+int main() {
+    std::cout << "NanoMind Model Loader Tests\n";
+    std::cout << "===========================\n";
+
+    test_config_validation();
+    test_save_load();
+    test_invalid_file();
+    test_corrupted_magic();
+    test_duplicate_names();
+
+    std::cout << "\n===========================\n";
+    std::cout << "Passed: " << passed << "\n";
+    std::cout << "Failed: " << failed << "\n";
+
+    return failed == 0 ? 0 : 1;
+}
