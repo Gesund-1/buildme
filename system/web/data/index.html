@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10131a">
+<title>Gemind Data</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">G</div>
+      <div><strong>Gemind</strong><small>Knowledge System</small></div>
+    </div>
+    <div class="nav-label">MENU UTAMA</div>
+    <nav>
+      <button class="nav-item active" data-page="home">Home</button>
+      <button class="nav-item" data-page="data">Data</button>
+      <button class="nav-item" data-page="backup">Backup / Restore</button>
+    </nav>
+    <div class="side-bottom">
+      <span class="status-dot"></span>
+      <span>Local system</span>
+      <small>Offline mode</small>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">GEMIND / DATA CENTER</div>
+        <h1 id="page-title">Home</h1>
+      </div>
+      <button class="refresh" id="refresh">Refresh</button>
+    </header>
+
+    <section class="page active" id="page-home">
+      <div class="welcome">
+        <div>
+          <div class="eyebrow">LOCAL KNOWLEDGE ENGINE</div>
+          <h2>System overview</h2>
+          <p>Ringkasan kondisi database dan pengetahuan Gemind.</p>
+        </div>
+        <div class="welcome-symbol">G</div>
+      </div>
+
+      <div class="stats-grid">
+        <article class="stat-card">
+          <span>Dokumen</span>
+          <strong id="stat-documents">-</strong>
+          <small>Knowledge records</small>
+        </article>
+        <article class="stat-card">
+          <span>Relasi</span>
+          <strong id="stat-relations">-</strong>
+          <small>Knowledge relations</small>
+        </article>
+        <article class="stat-card">
+          <span>Embedding</span>
+          <strong id="stat-embeddings">-</strong>
+          <small>Vector records</small>
+        </article>
+        <article class="stat-card">
+          <span>Ukuran database</span>
+          <strong id="stat-size">-</strong>
+          <small id="stat-dbname">Database</small>
+        </article>
+      </div>
+
+      <article class="panel system-panel">
+        <div class="panel-heading">
+          <div><h3>Status sistem</h3><p>Informasi penyimpanan lokal</p></div>
+          <span class="live"><i></i> ONLINE</span>
+        </div>
+        <div class="system-row"><span>Database</span><strong id="system-db">-</strong></div>
+        <div class="system-row"><span>Server dashboard</span><strong>Port 8989</strong></div>
+        <div class="system-row"><span>Mode penyimpanan</span><strong>Local SQLite</strong></div>
+      </article>
+    </section>
+
+    <section class="page" id="page-data">
+      <div class="section-intro">
+        <h2>Knowledge database</h2>
+        <p>Cari, lihat, dan tambahkan pengetahuan ke database Gemind.</p>
+      </div>
+
+      <article class="panel">
+        <div class="panel-heading">
+          <div><h3>Tambah pengetahuan</h3><p>Masukkan materi baru ke database lokal.</p></div>
+        </div>
+        <form id="add-form">
+          <label for="knowledge-text">Materi / teks pengetahuan</label>
+          <textarea id="knowledge-text" rows="4" placeholder="Masukkan materi pengetahuan..." required></textarea>
+          <div class="form-grid">
+            <div>
+              <label for="knowledge-question">Pertanyaan (opsional)</label>
+              <input id="knowledge-question" placeholder="Contoh: Apa pengertian sejarah?">
+            </div>
+            <div>
+              <label for="knowledge-answer">Jawaban (opsional)</label>
+              <input id="knowledge-answer" placeholder="Jawaban ringkas...">
+            </div>
+          </div>
+          <div class="form-actions">
+            <span id="add-status" class="message"></span>
+            <button class="primary" type="submit">Simpan pengetahuan</button>
+          </div>
+        </form>
+      </article>
+
+      <article class="panel">
+        <div class="panel-heading">
+          <div><h3>Daftar pengetahuan</h3><p>Maksimal 200 data terbaru ditampilkan.</p></div>
+          <span id="doc-count" class="count-label">0 data</span>
+        </div>
+        <form id="search-form" class="search-row">
+          <input id="search-input" placeholder="Cari teks atau nama sumber...">
+          <button class="secondary" type="submit">Cari</button>
+          <button class="secondary" type="button" id="clear-search">Reset</button>
+        </form>
+        <div id="documents" class="documents">
+          <div class="empty">Memuat data...</div>
+        </div>
+      </article>
+    </section>
+
+    <section class="page" id="page-backup">
+      <div class="section-intro">
+        <h2>Backup & restore</h2>
+        <p>Ekspor database dan pulihkan data dari file cadangan.</p>
+      </div>
+
+      <div class="backup-grid">
+        <article class="panel">
+          <div class="backup-icon">01</div>
+          <h3>Ekspor database</h3>
+          <p>Unduh salinan database SQLite Gemind.</p>
+          <a class="primary link-button" href="/export-db">Download database</a>
+        </article>
+        <article class="panel">
+          <div class="backup-icon">02</div>
+          <h3>Ekspor Excel</h3>
+          <p>Unduh data pengetahuan dalam format XLSX.</p>
+          <a class="primary link-button" href="/export-xlsx">Download Excel</a>
+        </article>
+        <article class="panel">
+          <div class="backup-icon">03</div>
+          <h3>Impor Excel</h3>
+          <p>Tambahkan data dari file Excel ke database.</p>
+          <form action="/import-xlsx" method="post" enctype="multipart/form-data">
+            <input type="file" name="file" accept=".xlsx" required>
+            <button class="secondary full" type="submit">Impor XLSX</button>
+          </form>
+        </article>
+        <article class="panel restore-panel">
+          <div class="backup-icon">04</div>
+          <h3>Restore database</h3>
+          <p>Ganti database aktif menggunakan file cadangan SQLite. Database sekarang akan dicadangkan terlebih dahulu.</p>
+          <input id="restore-file" type="file" accept=".db,.sqlite,.sqlite3">
+          <button class="danger full" id="restore-button" type="button">Pulihkan database</button>
+          <div id="restore-status" class="message"></div>
+        </article>
+      </div>
+      <div class="warning-note">
+        <strong>Perhatian</strong>
+        <p>Restore mengganti isi database aktif. Gunakan file cadangan Gemind yang valid. Batas ukuran file restore adalah 32 MB.</p>
+      </div>
+    </section>
+    <footer>Gemind Local Knowledge Engine</footer>
+  </main>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

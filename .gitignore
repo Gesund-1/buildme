@@ -2,3 +2,6 @@
 build/
 app/build/
 local.properties
+.env
+backup/
+.bak/

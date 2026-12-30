@@ -1,0 +1,753 @@
+
+===== BARIS 861-890 =====
+ 861:         word_length = len(word)
+ 862: 
+ 863:         if word_length < 4 or not vocabulary_by_length:
+ 864:             matches = set()
+ 865:         else:
+ 866:             candidates = []
+ 867: 
+ 868:             for candidate_length, bucket in vocabulary_by_length.items():
+ 869:                 upper_bound = (
+ 870:                     2 * min(word_length, candidate_length)
+ 871:                     / (word_length + candidate_length)
+ 872:                 )
+ 873: 
+ 874:                 if upper_bound >= 0.84:
+ 875:                     candidates.extend(bucket)
+ 876: 
+ 877:             if candidates:
+ 878:                 matches = set(
+ 879:                     difflib.get_close_matches(
+ 880:                         word,
+ 881:                         candidates,
+ 882:                         n=len(candidates),
+ 883:                         cutoff=0.84
+ 884:                     )
+ 885:                 )
+ 886:             else:
+ 887:                 matches = set()
+ 888: 
+ 889:         # Simpan hasil agar pencarian berikutnya tidak
+ 890:         # menghitung fuzzy matching untuk kata yang sama.
+
+===== BARIS 1178-1212 =====
+1178:             "plugin": self.current_plugin,
+1179:             "priority": priority
+1180:         })
+1181: 
+1182:     def run(self, query):
+1183:         candidates = []
+1184: 
+1185:         for index, tool in enumerate(self.tools):
+1186:             try:
+1187:                 matcher = tool.get("matcher")
+1188: 
+1189:                 if matcher and matcher(query):
+1190:                     try:
+1191:                         priority = int(tool.get("priority", 0))
+1192:                     except (TypeError, ValueError):
+1193:                         priority = 0
+1194: 
+1195:                     candidates.append((priority, index, tool))
+1196: 
+1197:             except Exception as exc:
+1198:                 return f"Tool {tool['name']} gagal: {exc}"
+1199: 
+1200:         if not candidates:
+1201:             return None
+1202: 
+1203:         # max() mempertahankan kandidat pertama jika nilainya seri.
+1204:         selected = max(candidates, key=lambda item: item[0])[2]
+1205: 
+1206:         try:
+1207:             return selected["handler"](query)
+1208:         except Exception as exc:
+1209:             return f"Tool {selected['name']} gagal: {exc}"
+1210: 
+1211:     def reset(self):
+1212:         self.tools.clear()
+
+===== BARIS 1792-1809 =====
+1792:     desired = {}
+1793: 
+1794:     def add_item(relative, item):
+1795:         if isinstance(item, tuple):
+1796:             _, q, a = item
+1797:             q = str(q).strip()
+1798:             a = str(a).strip()
+1799:             text = re.sub(r"\s+", " ", (q + ". " + a)).strip()
+1800:         else:
+1801:             q = ""
+1802:             a = ""
+1803:             text = re.sub(r"[ \t]+", " ", str(item))
+1804:             text = re.sub(r"\n{3,}", "\n\n", text).strip()
+1805: 
+1806:         if not text and not a:
+1807:             return
+1808:         if not text:
+1809:             text = (q + ". " + a).strip(". ")
+
+===== BARIS 1856-1869 =====
+1856:                     normalized = {
+1857:                         str(k).strip().lower(): str(v or "").strip()
+1858:                         for k, v in row.items()
+1859:                         if k is not None
+1860:                     }
+1861:                     q = (
+1862:                         normalized.get("question")
+1863:                         or normalized.get("pertanyaan")
+1864:                         or ""
+1865:                     )
+1866:                     a = (
+1867:                         normalized.get("answer")
+1868:                         or normalized.get("jawaban")
+1869:                         or ""
+
+===== BARIS 1897-1910 =====
+1897:                     if isinstance(row, dict):
+1898:                         normalized = {
+1899:                             str(k).strip().lower(): v
+1900:                             for k, v in row.items()
+1901:                         }
+1902:                         q = (
+1903:                             normalized.get("question")
+1904:                             or normalized.get("pertanyaan")
+1905:                             or ""
+1906:                         )
+1907:                         a = (
+1908:                             normalized.get("answer")
+1909:                             or normalized.get("jawaban")
+1910:                             or ""
+
+===== BARIS 1938-1958 =====
+1938:             "SELECT id,text,question,answer,source,digest FROM docs"
+1939:         ).fetchall()
+1940:         existing = {row["digest"]: row for row in existing_rows}
+1941: 
+1942:         ownership = {}
+1943:         for key, candidates in desired.items():
+1944:             old = existing.get(key)
+1945: 
+1946:             if old and not str(old["source"]).startswith("learn:"):
+1947:                 continue
+1948: 
+1949:             candidate_sources = sorted({
+1950:                 item["source"] for item in candidates
+1951:             })
+1952: 
+1953:             if old and old["source"] in candidate_sources:
+1954:                 ownership[key] = old["source"]
+1955:             else:
+1956:                 ownership[key] = candidate_sources[0]
+1957: 
+1958:         wanted_learn = set(ownership)
+
+===== BARIS 2090-2103 =====
+2090: # =========================================================
+2091: # SMART ANSWER + CONTEXT
+2092: # =========================================================
+2093: 
+2094: 
+2095: def answer(query, context=None, registry=None):
+2096:     # 1. Jalankan plugin dan kalkulator terlebih dahulu.
+2097:     if registry:
+2098:         tool_result = registry.run(query)
+2099:         if tool_result is not None:
+2100:             return str(tool_result)
+2101: 
+2102:     calc = calculate(query)
+2103:     if calc is not None:
+
+===== BARIS 2141-2154 =====
+2141:             "Senin", "Selasa", "Rabu", "Kamis",
+2142:             "Jumat", "Sabtu", "Minggu"
+2143:         ][now.weekday()]
+2144: 
+2145:     # 3. Resolusi konteks pertanyaan lanjutan.
+2146:     q = str(query)
+2147: 
+2148:     followup_pattern = (
+2149:         r"\b(dia|ia|itu|tersebut|mereka|"
+2150:         r"bagaimana dengan|kalau|"
+2151:         r"ciri(?:-ciri)?(?:nya)?|karakteristik|"
+2152:         r"sifat(?:nya)?|contoh(?:nya)?|misalnya|"
+2153:         r"manfaat(?:nya)?|fungsi(?:nya)?|tujuan(?:nya)?|"
+2154:         r"tujuan(?:nya)?|struktur(?:nya)?|"
+
+===== BARIS 2173-2186 =====
+2173:             "tentang mengenai terhadap dalam pada oleh "
+2174:             "sebagai secara yaitu yakni tersebut ini itu "
+2175:             "adakah apakah bisakah dapatkah saya aku kamu anda "
+2176:         ))
+2177: 
+2178:         context_text = ""
+2179: 
+2180:         # Cari mundur sampai menemukan pertanyaan yang memiliki topik.
+2181:         for turn in reversed(context):
+2182:             if isinstance(turn, dict):
+2183:                 previous_user = str(
+2184:                     turn.get("user", "")
+2185:                 ).strip()
+2186:             else:
+
+===== BARIS 2196-2217 =====
+2196:                 and len(word) >= 2
+2197:                 and word.isalpha()
+2198:             ]
+2199: 
+2200:             if topic_words:
+2201:                 context_text = previous_user
+2202:                 break
+2203: 
+2204:         if context_text:
+2205:             q = context_text + " " + str(query)
+2206: 
+2207: 
+2208:     # 4. Klasifikasi intent.
+2209:     intent_patterns = {
+2210:         "definition": (
+2211:             r"\b(apa itu|pengertian|definisi|arti dari|makna)\b"
+2212:         ),
+2213:         "characteristics": (
+2214:             r"\b(ciri(?:-ciri)?(?:nya)?|karakteristik|sifat(?:nya)?|tanda-tanda)\b"
+2215:         ),
+2216:         "structure": (
+2217:             r"\b(struktur(?:nya)?|susunan|bagian-bagian|sistematika)\b"
+
+===== BARIS 2238-2251 =====
+2238:         )
+2239:     }
+2240: 
+2241:     intent = "general"
+2242: 
+2243:     for name, pattern in intent_patterns.items():
+2244:         if re.search(pattern, low):
+2245:             intent = name
+2246:             break
+2247: 
+2248:     # 5. Pisahkan kata topik dari kata perintah/intent.
+2249:     intent_words = set(tokens(
+2250:         "apa itu pengertian definisi arti makna "
+2251:         "ciri ciri-ciri karakteristik sifat tanda-tanda "
+
+===== BARIS 2495-2515 =====
+2495:                 + ", ".join(used_sources)
+2496:             )
+2497: 
+2498:     # Source Context Retrieval:
+2499:     # Ambil potongan lain dari file materi yang sesuai topik.
+2500:     source_context_ids = set()
+2501: 
+2502:     source_words = [
+2503:         word for word in topic_tokens
+2504:         if len(word) >= 3
+2505:     ]
+2506: 
+2507:     matched_source = None
+2508: 
+2509:     # Pilih sumber Knowledge berdasarkan skor pencarian,
+2510:     # kecocokan isi, dan pengelompokan dokumen per sumber.
+2511:     raw_topic_words = {
+2512:         word.lower()
+2513:         for word in topic_tokens
+2514:         if len(word) >= 3
+2515:     }
+
+===== BARIS 2600-2613 =====
+2600:                 item[2]
+2601:             ),
+2602:             reverse=True
+2603:         )
+2604: 
+2605:         matched_source = ranked_sources[0][3]
+2606: 
+2607:     if source_words and intent in (
+2608:         "definition", "characteristics", "structure",
+2609:         "function", "purpose", "steps", "difference",
+2610:         "examples", "language_features"
+2611:     ):
+2612:         source_db = connect()
+2613: 
+
+===== BARIS 2643-2675 =====
+2643:                 "text": row["text"],
+2644:                 "question": row["question"],
+2645:                 "answer": row["answer"],
+2646:                 "source": row["source"],
+2647:                 "score": 0.16,
+2648:                 "_source_context": True
+2649:             })
+2650:             source_context_ids.add(row["id"])
+2651: 
+2652:         source_db.close()
+2653: 
+2654:     # Tambahkan dokumen dari sumber terpilih sebagai konteks.
+2655:     # Hasil pencarian utama tetap dipertahankan.
+2656:     if matched_source:
+2657:         source_db = connect()
+2658:         try:
+2659:             source_rows = source_db.execute(
+2660:                 """
+2661:                 SELECT id, text, question, answer, source
+2662:                 FROM docs
+2663:                 WHERE source = ?
+2664:                 ORDER BY id
+2665:                 LIMIT 24
+2666:                 """,
+2667:                 (matched_source,)
+2668:             ).fetchall()
+2669:         finally:
+2670:             source_db.close()
+2671: 
+2672:         existing_ids = {
+2673:             item.get("id") for item in results
+2674:         }
+2675: 
+
+===== BARIS 2682-2697 =====
+2682:                 "text": row["text"],
+2683:                 "question": row["question"],
+2684:                 "answer": row["answer"],
+2685:                 "source": row["source"],
+2686:                 "score": 0.16,
+2687:                 "_source_context": True
+2688:             })
+2689:             source_context_ids.add(row["id"])
+2690:             existing_ids.add(row["id"])
+2691: 
+2692:     if not results:
+2693:         return (
+2694:             "Saya belum menemukan informasi yang cukup. "
+2695:             "Tambahkan materi melalui learn/ atau gunakan --wiki."
+2696:         )
+2697: 
+
+===== BARIS 2702-2715 =====
+2702:         results
+2703:         and results[0].get("source") == "wikipedia-id"
+2704:     ):
+2705:         results = [results[0]]
+2706: 
+2707:     candidates = []
+2708:     seen = set()
+2709: 
+2710:     intent_markers = {
+2711:         "definition": (
+2712:             r"\b(adalah|merupakan|ialah|yaitu|diartikan|"
+2713:             r"didefinisikan|berarti)\b"
+2714:         ),
+2715:         "characteristics": (
+
+===== BARIS 2774-2793 =====
+2774:         value = re.sub(r"\*\*|__", "", value)
+2775:         value = re.sub(r"`", "", value)
+2776:         value = re.sub(r"\s+", " ", value)
+2777:         return value.strip(" \t\r\n-•;")
+2778: 
+2779:     def add_candidate(
+2780:         sentence, source, doc_score,
+2781:         is_qa=False, source_context=False
+2782:     ):
+2783:         sentence = clean_sentence(sentence)
+2784: 
+2785:         minimum_length = 8 if source_context else 18
+2786: 
+2787:         if len(sentence) < minimum_length or len(sentence) > 650:
+2788:             return
+2789: 
+2790:         if sentence.endswith("?"):
+2791:             return
+2792: 
+2793:         # Abaikan instruksi latihan dan label soal/jawaban.
+
+===== BARIS 2871-2884 =====
+2871:                 1.0, query_overlap / max(1, len(query_set))
+2872:             )
+2873: 
+2874:         if marker:
+2875:             intent_match = bool(re.search(marker, sentence, re.I))
+2876:             if not intent_match and not source_context:
+2877:                 return
+2878:             if intent_match:
+2879:                 score += 0.19
+2880: 
+2881:         # Hindari mencampurkan jenis informasi lain.
+2882:         unrelated = unrelated_markers.get(intent)
+2883: 
+2884:         if unrelated and re.search(unrelated, sentence, re.I):
+
+===== BARIS 2910-2929 =====
+2910:         if key in seen:
+2911:             return
+2912: 
+2913:         seen.add(key)
+2914: 
+2915:         candidates.append({
+2916:             "score": score,
+2917:             "sentence": sentence,
+2918:             "source": source,
+2919:             "overlap": effective_overlap,
+2920:             "source_context": bool(source_context),
+2921:             "sequence": len(candidates),
+2922:             "intent_match": bool(
+2923:                 marker and re.search(marker, sentence, re.I)
+2924:             )
+2925:         })
+2926: 
+2927:     # 8. Ekstraksi kalimat dari dokumen.
+2928:     for result_index, result in enumerate(results):
+2929:         source = result.get("source") or "database"
+
+===== BARIS 2934-2966 =====
+2934: 
+2935:         doc_score = result.get("score", 0.0)
+2936: 
+2937:         # Izinkan konteks dari dokumen utama dan file materi
+2938:         # yang jalur sumbernya cocok dengan seluruh kata topik.
+2939:         source_context = (
+2940:             bool(result.get("_source_context"))
+2941:             or bool(
+2942:                 source_words
+2943:                 and all(word.lower() in source.lower()
+2944:                         for word in source_words)
+2945:             )
+2946:             or (
+2947:                 matched_source is not None
+2948:                 and source == matched_source
+2949:             )
+2950:         )
+2951: 
+2952:         if result.get("answer"):
+2953:             add_candidate(
+2954:                 result["answer"],
+2955:                 source,
+2956:                 doc_score,
+2957:                 True,
+2958:                 source_context
+2959:             )
+2960: 
+2961:         text = result.get("text") or ""
+2962: 
+2963:         # Pecah baris, daftar, dan kalimat.
+2964:         for line in text.splitlines():
+2965:             line = line.strip()
+2966: 
+
+===== BARIS 3004-3024 =====
+3004:                 add_candidate(
+3005:                     sentence,
+3006:                     source,
+3007:                     doc_score,
+3008:                     False,
+3009:                     source_context
+3010:                 )
+3011: 
+3012: 
+3013:     # GEMIND MARKDOWN STRUCTURED ANSWER
+3014:     # Membaca isi materi berdasarkan susunan heading Markdown.
+3015:     if matched_source and matched_source.startswith("learn:"):
+3016:         relative_path = matched_source[len("learn:"):]
+3017:         markdown_file = Path("learn") / relative_path
+3018: 
+3019:         if markdown_file.is_file():
+3020:             markdown = markdown_file.read_text(
+3021:                 encoding="utf-8",
+3022:                 errors="replace"
+3023:             )
+3024: 
+
+===== BARIS 3159-3173 =====
+3159: 
+3160:                         content.append(value)
+3161: 
+3162:                 return content
+3163: 
+3164:             requested = [
+3165:                 name for name, pattern in intent_patterns.items()
+3166:                 if re.search(pattern, low)
+3167:             ]
+3168: 
+3169:             selected_sections = []
+3170: 
+3171:             # Pertanyaan khusus: cari bagian yang sesuai dengan intent.
+3172:             if intent != "general":
+3173:                 wanted = requested or [intent]
+
+===== BARIS 3271-3308 =====
+3271: 
+3272:             if answer_parts:
+3273:                 return (
+3274:                     "\n\n".join(answer_parts)
+3275:                     + "\n\nSumber lokal: "
+3276:                     + matched_source
+3277:                 )
+3278: 
+3279:     if not candidates:
+3280:         return (
+3281:             "Informasi yang ditemukan belum cukup relevan "
+3282:             "untuk menjawab pertanyaan secara akurat. "
+3283:             "Coba gunakan kata topik yang lebih spesifik "
+3284:             "atau tambahkan materi terkait ke Knowledge lokal."
+3285:         )
+3286: 
+3287: 
+3288:     # GEMIND MULTI INTENT ANSWER
+3289:     # Menjawab beberapa permintaan dalam satu pertanyaan.
+3290:     requested_intents = [
+3291:         name for name, pattern in intent_patterns.items()
+3292:         if re.search(pattern, low)
+3293:     ]
+3294: 
+3295:     if len(requested_intents) >= 2 and candidates:
+3296: 
+3297:         # GEMIND STRUCTURED SOURCE EXTRACTION
+3298:         # Baca subjudul dan isi langsung dari file Markdown.
+3299:         if matched_source and matched_source.startswith("learn:"):
+3300:             relative_path = matched_source[len("learn:"):]
+3301:             source_file = Path("learn") / relative_path
+3302: 
+3303:             if source_file.is_file():
+3304:                 markdown = source_file.read_text(
+3305:                     encoding="utf-8",
+3306:                     errors="replace"
+3307:                 )
+3308: 
+
+===== BARIS 3426-3439 =====
+3426:                         None,
+3427:                         False
+3428:                     )
+3429:                 }
+3430: 
+3431:                 for requested in requested_intents:
+3432:                     config = extraction_map.get(requested)
+3433: 
+3434:                     if not config:
+3435:                         continue
+3436: 
+3437:                     label, heading_pattern, stop_pattern, children = config
+3438: 
+3439:                     content = extract_heading(
+
+===== BARIS 3445-3471 =====
+3445:                     if not content:
+3446:                         continue
+3447: 
+3448:                     # Batasi isi definisi agar tidak mengambil
+3449:                     # bagian tujuan yang berada di subjudul lain.
+3450:                     if requested == "definition":
+3451:                         content = [
+3452:                             value for value in content
+3453:                             if not re.match(
+3454:                                 r"^(Menghibur pembaca|Menyampaikan kritik|"
+3455:                                 r"Mengungkapkan kebenaran|Mengajak pembaca|"
+3456:                                 r"Menyampaikan pesan moral|Menyoroti kebiasaan)",
+3457:                                 value,
+3458:                                 re.I
+3459:                             )
+3460:                         ]
+3461: 
+3462:                     # Struktur perlu mempertahankan nama setiap bagian.
+3463:                     if requested == "structure":
+3464:                         structure_lines = []
+3465:                         structure_names = [
+3466:                             "Abstraksi", "Orientasi", "Krisis",
+3467:                             "Reaksi", "Koda"
+3468:                         ]
+3469:                         found_structure = {}
+3470: 
+3471:                         for heading in headings:
+
+===== BARIS 3535-3548 =====
+3535: 
+3536:                 if len(structured_sections) >= 2:
+3537:                     return (
+3538:                         "\n\n".join(structured_sections)
+3539:                         + "\n\nSumber lokal: "
+3540:                         + matched_source
+3541:                     )
+3542: 
+3543:         section_rules = {
+3544:             "definition": (
+3545:                 "Pengertian",
+3546:                 r"\b(adalah|merupakan|ialah|diartikan|"
+3547:                 r"didefinisikan|berarti|pengertian|definisi)\b"
+3548:             ),
+
+===== BARIS 3590-3611 =====
+3590:         }
+3591: 
+3592:         sections = []
+3593:         used_sentences = set()
+3594: 
+3595:         for requested in requested_intents:
+3596:             rule = section_rules.get(requested)
+3597:             if not rule:
+3598:                 continue
+3599: 
+3600:             heading, marker_pattern = rule
+3601:             matching = []
+3602: 
+3603:             for candidate in candidates:
+3604:                 sentence = candidate["sentence"]
+3605:                 key = re.sub(
+3606:                     r"[^a-z0-9]+", " ", sentence.lower()
+3607:                 ).strip()
+3608: 
+3609:                 if key in used_sentences:
+3610:                     continue
+3611: 
+
+===== BARIS 3615-3628 =====
+3615:                 matching.append(candidate)
+3616: 
+3617:             # Prioritaskan kalimat dari dokumen sumber yang cocok.
+3618:             matching.sort(
+3619:                 key=lambda item: (
+3620:                     bool(item.get("source_context")),
+3621:                     item.get("score", 0.0),
+3622:                     -item.get("sequence", 0)
+3623:                 ),
+3624:                 reverse=True
+3625:             )
+3626: 
+3627:             selected = []
+3628:             for candidate in matching:
+
+===== BARIS 3647-3660 =====
+3647:                 )
+3648: 
+3649:         if len(sections) >= 2:
+3650:             multi_sources = list(dict.fromkeys(
+3651:                 candidate["source"]
+3652:                 for candidate in candidates
+3653:                 if re.sub(
+3654:                     r"[^a-z0-9]+", " ",
+3655:                     candidate["sentence"].lower()
+3656:                 ).strip() in used_sentences
+3657:             ))
+3658: 
+3659:             return (
+3660:                 "\n\n".join(sections)
+
+===== BARIS 3663-3678 =====
+3663:             )
+3664: 
+3665:     # 9. Ranking kandidat.
+3666:     if results and results[0].get("source") == "wikipedia-id":
+3667:         # Artikel ensiklopedia dipertahankan sesuai urutan aslinya.
+3668:         candidates.sort(key=lambda item: item["sequence"])
+3669:     else:
+3670:         candidates.sort(
+3671:             key=lambda item: (
+3672:                 item["intent_match"],
+3673:                 item["score"],
+3674:                 item["overlap"],
+3675:                 -item["sequence"]
+3676:             ),
+3677:             reverse=True
+3678:         )
+
+===== BARIS 3681-3720 =====
+3681:     if intent == "steps":
+3682:         if (
+3683:             re.search(r"\b(teknik|metode)\b", low)
+3684:             and not re.search(r"\b(cara melatih|nglatih)\b", low)
+3685:         ):
+3686:             candidates = [
+3687:                 item for item in candidates
+3688:                 if re.match(
+3689:                     r"^(skimming|scanning)\s*:",
+3690:                     item["sentence"],
+3691:                     re.I
+3692:                 )
+3693:             ]
+3694: 
+3695:         elif re.search(r"\b(cara melatih|nglatih)\b", low):
+3696:             candidates = [
+3697:                 item for item in candidates
+3698:                 if re.search(
+3699:                     r"\b(waca judhul|temtokake|gunakake|"
+3700:                     r"sawise maca|tulisen)\b",
+3701:                     item["sentence"],
+3702:                     re.I
+3703:                 )
+3704:             ]
+3705: 
+3706:     if not candidates:
+3707:         return (
+3708:             "File materi ditemukan, tetapi belum ada "
+3709:             "kalimat yang dapat digunakan sebagai jawaban."
+3710:         )
+3711: 
+3712:     best = candidates[0]
+3713: 
+3714:     minimum_overlap = 1 if len(topic_set) <= 1 else 2
+3715: 
+3716:     if (
+3717:         best["overlap"] < minimum_overlap
+3718:         or best["score"] < 0.10
+3719:     ):
+3720:         return (
+
+===== BARIS 3727-3744 =====
+3727:     chosen_tokens = set(tokens(best["sentence"]))
+3728: 
+3729:     # Jawaban dapat memuat beberapa bagian materi yang relevan.
+3730:     max_sentences = 8
+3731: 
+3732:     for item in candidates[1:]:
+3733:         if len(chosen) >= max_sentences:
+3734:             break
+3735: 
+3736:         if item["source_context"]:
+3737:             minimum_score = max(
+3738:                 best["score"] * 0.30,
+3739:                 best["score"] - 0.42
+3740:             )
+3741:         else:
+3742:             minimum_score = max(
+3743:                 best["score"] * 0.48,
+3744:                 best["score"] - 0.24
+
+===== BARIS 3748-3761 =====
+3748:             continue
+3749: 
+3750:         if (
+3751:             intent != "general"
+3752:             and not item["intent_match"]
+3753:             and not item.get("source_context")
+3754:         ):
+3755:             continue
+3756: 
+3757:         st = set(tokens(item["sentence"]))
+3758: 
+3759:         if not st:
+3760:             continue
+3761: 
+
+===== BARIS 4300-4322 =====
+4300:                 for row in rows:
+4301:                     if not row:
+4302:                         skipped += 1
+4303:                         continue
+4304: 
+4305:                     q = get_cell(row, question_keys)
+4306:                     a = get_cell(row, answer_keys)
+4307:                     text_value = get_cell(row, text_keys)
+4308: 
+4309:                     if text_value or (q and a):
+4310:                         content = text_value or (q + ". " + a)
+4311:                         content = re.sub(
+4312:                             r"\s+", " ", content
+4313:                         ).strip()
+4314:                         q = str(q).strip()
+4315:                         a = str(a).strip()
+4316: 
+4317:                         if content:
+4318:                             prepared.append((content, q, a))
+4319:                         else:
+4320:                             skipped += 1
+4321:                     else:
+4322:                         skipped += 1

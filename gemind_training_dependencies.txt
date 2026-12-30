@@ -1,0 +1,387 @@
+def import_legacy():
+    if not os.path.exists(DATA):
+        return 0
+
+    added = 0
+
+    with open(DATA, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+
+            if not line or line.startswith("#"):
+                continue
+
+            left, sep, right = line.partition("=")
+
+            if sep and left.strip() and right.strip():
+                variants = [
+                    x.strip()
+                    for x in left.split("|")
+                    if x.strip()
+                ]
+
+                for question in variants:
+                    added += int(add_document(
+                        question + ". " + right.strip(),
+                        question,
+                        right.strip(),
+                        "data.txt",
+                        train=False
+                    ))
+
+            else:
+                added += int(add_document(
+                    line,
+                    source="data.txt",
+                    train=False
+                ))
+
+    return added
+
+
+# =========================================================
+# NEURAL EMBEDDING
+# Skip-gram + Negative Sampling
+# =========================================================
+
+
+def train_embeddings(texts):
+    corpus = [
+        tokens(text)
+        for text in texts
+        if text
+    ]
+
+    corpus = [
+        x[:500]
+        for x in corpus
+        if len(x) >= 2
+    ]
+
+    if not corpus:
+        return 0
+
+    db = connect()
+
+    vectors = {}
+    hits = {}
+
+    for row in db.execute(
+        "SELECT token,vector,hits FROM embeddings"
+    ):
+        try:
+            vectors[row["token"]] = json.loads(row["vector"])
+            hits[row["token"]] = row["hits"]
+        except Exception:
+            pass
+
+    vocab = set(
+        token
+        for document in corpus
+        for token in document
+    )
+
+    rng = random.Random(731)
+
+    for word in vocab:
+        if word not in vectors:
+            vectors[word] = [
+                (rng.random() - 0.5) / EMBED_DIM
+                for _ in range(EMBED_DIM)
+            ]
+            hits[word] = 0
+
+    words = list(vectors)
+    pairs = 0
+    learning_rate = 0.025
+
+    per_doc_budget = max(
+        40,
+        MAX_EMBED_PAIRS // max(1, len(corpus))
+    )
+
+    for document in corpus:
+        doc_pairs = 0
+
+        for i, center in enumerate(document):
+            for j in range(
+                max(0, i - 2),
+                min(len(document), i + 3)
+            ):
+                if i == j:
+                    continue
+
+                context = document[j]
+
+                samples = (
+                    (context, 1.0),
+                    (rng.choice(words), 0.0)
+                )
+
+                for target, label in samples:
+                    if doc_pairs >= per_doc_budget:
+                        break
+
+                    a = vectors[center]
+                    b = vectors[target]
+
+                    dot = sum(
+                        x * y
+                        for x, y in zip(a, b)
+                    )
+
+                    gradient = (
+                        label - sigmoid(dot)
+                    ) * learning_rate
+
+                    old_a = a[:]
+
+                    for k in range(EMBED_DIM):
+                        a[k] += gradient * b[k]
+                        b[k] += gradient * old_a[k]
+
+                    hits[center] = hits.get(center, 0) + 1
+                    hits[target] = hits.get(target, 0) + 1
+
+                    pairs += 1
+                    doc_pairs += 1
+
+                if doc_pairs >= per_doc_budget:
+                    break
+
+            if doc_pairs >= per_doc_budget:
+                break
+
+    db.executemany("""
+        INSERT OR REPLACE INTO embeddings
+        (token,vector,hits)
+        VALUES(?,?,?)
+    """, [
+        (
+            word,
+            json.dumps(vector, separators=(",", ":")),
+            hits.get(word, 0)
+        )
+        for word, vector in vectors.items()
+    ])
+
+    db.commit()
+    db.close()
+
+    return pairs
+
+
+def search(query, limit=5):
+    query_tokens = tokens(query)
+
+    if not query_tokens:
+        return []
+
+    db = connect()
+
+    try:
+        index = _get_search_index(db)
+    finally:
+        db.close()
+
+    query_set = set(query_tokens)
+    vectors = index["vectors"]
+    prepared = index["prepared"]
+    document_frequency = index["document_frequency"]
+    count = index["count"]
+    vocabulary_by_length = index["vocabulary_by_length"]
+    fuzzy_cache = index["fuzzy_cache"]
+
+    fuzzy_matches = {}
+
+    for word in query_set:
+        cached = fuzzy_cache.get(word)
+
+        if cached is not None:
+            fuzzy_matches[word] = cached
+            continue
+
+        word_length = len(word)
+
+        if word_length < 4 or not vocabulary_by_length:
+            matches = set()
+        else:
+            candidates = []
+
+            for candidate_length, bucket in vocabulary_by_length.items():
+                upper_bound = (
+                    2 * min(word_length, candidate_length)
+                    / (word_length + candidate_length)
+                )
+
+                if upper_bound >= 0.84:
+                    candidates.extend(bucket)
+
+            if candidates:
+                matches = set(
+                    difflib.get_close_matches(
+                        word,
+                        candidates,
+                        n=len(candidates),
+                        cutoff=0.84
+                    )
+                )
+            else:
+                matches = set()
+
+        # Simpan hasil agar pencarian berikutnya tidak
+        # menghitung fuzzy matching untuk kata yang sama.
+        fuzzy_cache[word] = matches
+
+        # Batasi penggunaan RAM cache.
+        if len(fuzzy_cache) > 256:
+            oldest = next(iter(fuzzy_cache))
+            del fuzzy_cache[oldest]
+
+        fuzzy_matches[word] = matches
+
+    # Konversi kandidat fuzzy menjadi daftar dokumen yang cocok.
+    fuzzy_doc_matches = {}
+
+    for word, matched_tokens in fuzzy_matches.items():
+        matched_docs = set()
+
+        for token in matched_tokens:
+            matched_docs.update(index["postings"].get(token, ()))
+
+        fuzzy_doc_matches[word] = matched_docs
+
+    query_vector = _make_search_vector(query, vectors, query_tokens)
+    query_normalized = None
+    if query_vector:
+        norm = math.sqrt(sum(x * x for x in query_vector))
+        if norm:
+            query_normalized = [x / norm for x in query_vector]
+
+    query_grams = char_ngrams(query, query_tokens)
+    query_gram_count = len(query_grams)
+
+    query_idf = {
+        word: math.log(
+            1 + (
+                count - document_frequency[word] + 0.5
+            ) / (
+                document_frequency[word] + 0.5
+            )
+        )
+        for word in query_set
+    }
+    denominator = max(1.0, sum(query_idf.values()))
+
+    # Hitung BM25 melalui inverted postings.
+    # Urutan query_terms dipertahankan untuk menjaga urutan penjumlahan.
+    query_terms = [
+        (word, query_idf[word], fuzzy_doc_matches[word])
+        for word in query_set
+    ]
+
+    bm25_scores = [0.0] * len(prepared)
+
+    for word, idf, fuzzy_doc_indices in query_terms:
+        exact_doc_indices = index["postings"].get(word, ())
+        exact_doc_set = set(exact_doc_indices)
+
+        for doc_index in exact_doc_indices:
+            tf = prepared[doc_index]["frequency"][word]
+            bm25_scores[doc_index] += idf * (
+                (tf * 2.2) / (tf + 1.2)
+            )
+
+        fuzzy_only = fuzzy_doc_indices.difference(exact_doc_set)
+
+        for doc_index in fuzzy_only:
+            bm25_scores[doc_index] += 0.25
+
+    for doc_index in range(len(bm25_scores)):
+        bm25_scores[doc_index] /= denominator
+
+    results = []
+
+    for doc_index, item in enumerate(prepared):
+        row = item["row"]
+        bm25 = bm25_scores[doc_index]
+
+        character_intersection = len(
+            query_grams & item["grams"]
+        )
+
+        character_union_size = (
+            query_gram_count
+            + item["grams_count"]
+            - character_intersection
+        )
+
+        character_score = (
+            character_intersection / character_union_size
+            if character_union_size > 0
+            else 0.0
+        )
+
+        semantic_score = 0.0
+
+        if query_normalized and item["normalized_vector"]:
+            semantic_score = max(
+                0.0,
+                _SUMPROD(query_normalized, item["normalized_vector"]) if _SUMPROD is not None else sum(map(operator.mul, query_normalized, item["normalized_vector"]))
+            )
+
+        exact = 0.0
+
+        if row["question"]:
+            exact = float(
+                item["question_tokens"] == query_set
+            )
+
+        score = (
+            0.48 * bm25
+            + 0.22 * character_score
+            + 0.25 * semantic_score
+            + 0.05 * exact
+        )
+
+        if score > 0.075:
+            results.append({
+                "id": row["id"],
+                "text": row["text"],
+                "question": row["question"],
+                "answer": row["answer"],
+                "source": row["source"],
+                "score": score
+            })
+
+    results.sort(
+        key=lambda item: item["score"],
+        reverse=True
+    )
+
+    return results[:limit]
+
+
+# =========================================================
+# MATH ENGINE
+# Aman: tidak menggunakan eval()
+# =========================================================
+
+MATH_FUNCS = {
+    "sqrt": math.sqrt,
+    "sin": math.sin,
+    "cos": math.cos,
+    "tan": math.tan,
+    "log": math.log,
+    "log10": math.log10,
+    "abs": abs,
+    "round": round,
+    "floor": math.floor,
+    "ceil": math.ceil,
+    "factorial": math.factorial
+}
+
+MATH_CONST = {
+    "pi": math.pi,
+    "e": math.e
+}

@@ -1,0 +1,287 @@
+def _get_search_index(db):
+    global _SEARCH_CACHE
+
+    with _SEARCH_CACHE_LOCK:
+        db.execute("BEGIN")
+
+        meta = db.execute("""
+            SELECT docs_version,embeddings_version
+            FROM search_cache_meta WHERE id=1
+        """).fetchone()
+
+        version = (
+            meta["docs_version"],
+            meta["embeddings_version"]
+        )
+
+        if (
+            _SEARCH_CACHE is not None
+            and _SEARCH_CACHE["version"] == version
+        ):
+            db.rollback()
+            return _SEARCH_CACHE
+
+        # Muat persistent index jika versi database cocok.
+        import pickle
+        import os
+
+        project_root = os.path.dirname(
+            os.path.dirname(os.path.abspath(__file__))
+        )
+        cache_dir = os.path.join(project_root, "cache")
+        cache_path = os.path.join(cache_dir, "search_index.pkl")
+
+        try:
+            with open(cache_path, "rb") as cache_file:
+                saved = pickle.load(cache_file)
+
+            if (
+                isinstance(saved, dict)
+                and saved.get("format") == 1
+                and saved.get("version") == version
+                and isinstance(saved.get("index"), dict)
+                and saved["index"].get("version") == version
+            ):
+                _SEARCH_CACHE = saved["index"]
+                _SEARCH_CACHE["fuzzy_cache"] = {}
+                db.rollback()
+                return _SEARCH_CACHE
+
+        except (OSError, EOFError, pickle.PickleError, ValueError, TypeError):
+            pass
+
+        rows = db.execute("""
+            SELECT *
+            FROM docs
+            ORDER BY id DESC
+            LIMIT 50000
+        """).fetchall()
+
+        vectors = {}
+
+        for row in db.execute(
+            "SELECT token,vector FROM embeddings"
+        ):
+            try:
+                vectors[row["token"]] = json.loads(row["vector"])
+            except Exception:
+                pass
+
+        prepared = []
+        document_frequency = Counter()
+        vocabulary = set()
+
+        for row in rows:
+            item = dict(row)
+
+            question = item["question"]
+            text = item["text"]
+
+            document_tokens = tokens(
+                question + " " + text
+            )
+
+            frequency = Counter(document_tokens)
+            document_set = set(document_tokens)
+
+            if question:
+                shared_tokens = tokens(question)
+
+                document_vector = _make_search_vector(
+                    question,
+                    vectors,
+                    shared_tokens
+                )
+
+                document_grams = char_ngrams(
+                    question,
+                    shared_tokens
+                )
+
+                question_tokens = set(shared_tokens)
+
+            else:
+                document_vector = _make_search_vector(
+                    text,
+                    vectors,
+                    document_tokens
+                )
+
+                gram_text = text[:240]
+
+                if len(text) <= 240:
+                    gram_tokens = document_tokens
+                else:
+                    gram_tokens = tokens(gram_text)
+
+                document_grams = char_ngrams(
+                    gram_text,
+                    gram_tokens
+                )
+
+                question_tokens = set()
+
+            normalized_vector = None
+
+            if document_vector:
+                norm = math.sqrt(
+                    sum(x * x for x in document_vector)
+                )
+
+                if norm:
+                    normalized_vector = [
+                        x / norm for x in document_vector
+                    ]
+
+            prepared.append({
+                "row": item,
+                "frequency": frequency,
+                "token_set": document_set,
+                "token_list": list(document_set),
+                "grams": document_grams,
+                "grams_count": len(document_grams),
+                "vector": document_vector,
+                "normalized_vector": normalized_vector,
+                "question_tokens": question_tokens
+            })
+
+            document_frequency.update(document_set)
+            vocabulary.update(document_set)
+
+        # Indeks terbalik: token -> daftar indeks dokumen.
+        postings = {}
+
+        for doc_index, item in enumerate(prepared):
+            for token in item["token_set"]:
+                postings.setdefault(token, []).append(doc_index)
+
+        vocabulary_by_length = {}
+
+        for word in vocabulary:
+            vocabulary_by_length.setdefault(
+                len(word), []
+            ).append(word)
+
+        index = {
+            "version": version,
+            "vectors": vectors,
+            "prepared": prepared,
+            "document_frequency": document_frequency,
+            "vocabulary": vocabulary,
+            "postings": postings,
+            "vocabulary_by_length": vocabulary_by_length,
+            "fuzzy_cache": {},
+            "count": max(1, len(prepared))
+        }
+
+        db.commit()
+
+        # Simpan indeks dengan penulisan atomik.
+        try:
+            import pickle
+            import os
+
+            os.makedirs(cache_dir, exist_ok=True)
+            temporary_path = cache_path + ".tmp"
+
+            with open(temporary_path, "wb") as cache_file:
+                pickle.dump(
+                    {
+                        "format": 1,
+                        "version": version,
+                        "index": index
+                    },
+                    cache_file,
+                    protocol=4
+                )
+                cache_file.flush()
+                os.fsync(cache_file.fileno())
+
+            os.replace(temporary_path, cache_path)
+
+        except Exception:
+            try:
+                if os.path.exists(temporary_path):
+                    os.remove(temporary_path)
+            except Exception:
+                pass
+
+        _SEARCH_CACHE = index
+        return index
+
+
+def _make_search_vector(text, vectors, token_list=None):
+    if token_list is None:
+        token_list = tokens(text)
+
+    found = [
+        vectors[token]
+        for token in token_list
+        if token in vectors
+    ]
+
+    if not found:
+        return None
+
+    return [
+        sum(vector[i] for vector in found) / len(found)
+        for i in range(EMBED_DIM)
+    ]
+
+
+def tokens(text):
+    raw = re.findall(
+        r"c\+\+|[a-zA-ZÀ-ÿ0-9]+",
+        str(text).lower()
+    )
+
+    out = []
+
+    for word in raw:
+        word = SYN.get(word, word)
+
+        for part in word.split():
+            if part in STOP or len(part) < 2:
+                continue
+
+            w = part
+
+            for prefix in (
+                "meny", "meng", "men", "mem",
+                "peny", "peng", "pen", "pem",
+                "ber", "ter", "per", "di", "ke", "se"
+            ):
+                if w.startswith(prefix) and len(w) > len(prefix) + 3:
+                    w = w[len(prefix):]
+                    break
+
+            for suffix in ("nya", "kan", "lah", "kah", "an", "i"):
+                if w.endswith(suffix) and len(w) > len(suffix) + 3:
+                    w = w[:-len(suffix)]
+                    break
+
+            out.append(w)
+
+    return out
+
+
+def sigmoid(x):
+    if x < -8:
+        return 0.000335
+
+    if x > 8:
+        return 0.999665
+
+    return 1.0 / (1.0 + math.exp(-x))
+
+
+def char_ngrams(text, token_list=None):
+    if token_list is None:
+        token_list = tokens(text)
+
+    value = "^" + " ".join(token_list) + "$"
+
+    return {
+        value[i:i+3]
+        for i in range(max(0, len(value) - 2))
+    }

@@ -1,0 +1,316 @@
+def learn_folder(dry_run=False):
+    """
+    Sinkronisasi learn/ secara aman.
+    - Memindai dan mem-parsing semua file sebelum mengubah database.
+    - Mempertahankan ID dokumen jika digest tetap sama.
+    - Mengenali pemindahan file melalui digest dokumen.
+    - Menghapus hanya dokumen learn: yang tidak lagi dimiliki file aktif.
+    - Memperbarui manifest dan dokumen dalam satu transaksi.
+    """
+    os.makedirs(LEARN_DIR, exist_ok=True)
+
+    supported = (".txt", ".md", ".csv", ".json", ".jsonl")
+    files_data = {}
+    desired = {}
+
+    def add_item(relative, item):
+        if isinstance(item, tuple):
+            _, q, a = item
+            q = str(q).strip()
+            a = str(a).strip()
+            text = re.sub(r"\s+", " ", (q + ". " + a)).strip()
+        else:
+            q = ""
+            a = ""
+            text = re.sub(r"[ \t]+", " ", str(item))
+            text = re.sub(r"\n{3,}", "\n\n", text).strip()
+
+        if not text and not a:
+            return
+        if not text:
+            text = (q + ". " + a).strip(". ")
+        if not q and not a and len(text) < 25:
+            return
+
+        key = digest(text, q, a)
+        source = "learn:" + relative
+
+        desired.setdefault(key, []).append({
+            "text": text,
+            "question": q,
+            "answer": a,
+            "source": source,
+            "relative": relative
+        })
+
+    # Tahap 1: baca dan parsing semua file. Belum ada perubahan DB.
+    for root, _, filenames in os.walk(LEARN_DIR):
+        for filename in sorted(filenames):
+            ext = os.path.splitext(filename)[1].lower()
+            if ext not in supported:
+                continue
+
+            full_path = os.path.join(root, filename)
+            relative = os.path.relpath(
+                full_path, LEARN_DIR
+            ).replace("\\", "/")
+
+            with open(full_path, "rb") as f:
+                raw_bytes = f.read()
+
+            file_hash = hashlib.sha256(raw_bytes).hexdigest()
+            raw = raw_bytes.decode("utf-8-sig")
+            items = []
+
+            if ext in (".txt", ".md"):
+                items = [
+                    part.strip()
+                    for part in re.split(r"\n\s*\n", raw)
+                    if part.strip()
+                ]
+
+            elif ext == ".csv":
+                import csv
+                import io
+
+                reader = csv.DictReader(io.StringIO(raw))
+                for row in reader:
+                    normalized = {
+                        str(k).strip().lower(): str(v or "").strip()
+                        for k, v in row.items()
+                        if k is not None
+                    }
+                    q = (
+                        normalized.get("question")
+                        or normalized.get("pertanyaan")
+                        or ""
+                    )
+                    a = (
+                        normalized.get("answer")
+                        or normalized.get("jawaban")
+                        or ""
+                    )
+                    text = (
+                        normalized.get("text")
+                        or normalized.get("context")
+                        or normalized.get("content")
+                        or normalized.get("pengetahuan")
+                        or ""
+                    )
+                    if q and a:
+                        items.append(("qa", q, a))
+                    elif text:
+                        items.append(text)
+
+            elif ext in (".json", ".jsonl"):
+                if ext == ".jsonl":
+                    data = [
+                        json.loads(line)
+                        for line in raw.splitlines()
+                        if line.strip()
+                    ]
+                else:
+                    data = json.loads(raw)
+
+                if not isinstance(data, list):
+                    data = [data]
+
+                for row in data:
+                    if isinstance(row, dict):
+                        normalized = {
+                            str(k).strip().lower(): v
+                            for k, v in row.items()
+                        }
+                        q = (
+                            normalized.get("question")
+                            or normalized.get("pertanyaan")
+                            or ""
+                        )
+                        a = (
+                            normalized.get("answer")
+                            or normalized.get("jawaban")
+                            or ""
+                        )
+                        text = (
+                            normalized.get("text")
+                            or normalized.get("context")
+                            or normalized.get("content")
+                            or normalized.get("pengetahuan")
+                            or ""
+                        )
+                        if q and a:
+                            items.append(("qa", str(q), str(a)))
+                        elif text:
+                            items.append(str(text))
+                    elif isinstance(row, str):
+                        items.append(row)
+
+            files_data[relative] = file_hash
+
+            for item in items:
+                add_item(relative, item)
+
+    # Tentukan satu source pemilik untuk setiap digest.
+    # Jika digest sudah dimiliki sumber non-learn, jangan mengambil alih.
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+
+        existing_rows = db.execute(
+            "SELECT id,text,question,answer,source,digest FROM docs"
+        ).fetchall()
+        existing = {row["digest"]: row for row in existing_rows}
+
+        ownership = {}
+        for key, candidates in desired.items():
+            old = existing.get(key)
+
+            if old and not str(old["source"]).startswith("learn:"):
+                continue
+
+            candidate_sources = sorted({
+                item["source"] for item in candidates
+            })
+
+            if old and old["source"] in candidate_sources:
+                ownership[key] = old["source"]
+            else:
+                ownership[key] = candidate_sources[0]
+
+        wanted_learn = set(ownership)
+        delete_ids = []
+        move_count = 0
+        add_count = 0
+        keep_count = 0
+
+        for row in existing_rows:
+            source = str(row["source"])
+            if not source.startswith("learn:"):
+                continue
+
+            if row["digest"] not in wanted_learn:
+                delete_ids.append(row["id"])
+
+        # Hapus hanya dokumen learn yang sudah tidak diinginkan.
+        if delete_ids:
+            marks = ",".join("?" for _ in delete_ids)
+            db.execute(
+                f"DELETE FROM edges WHERE doc_id IN ({marks})",
+                delete_ids
+            )
+            db.execute(
+                f"DELETE FROM trained_docs WHERE doc_id IN ({marks})",
+                delete_ids
+            )
+            db.execute(
+                f"DELETE FROM docs WHERE id IN ({marks})",
+                delete_ids
+            )
+
+        # Tambah dokumen baru atau pindahkan source dokumen lama.
+        for key, source in ownership.items():
+            old = db.execute(
+                "SELECT id,source FROM docs WHERE digest=?",
+                (key,)
+            ).fetchone()
+
+            if old:
+                if old["source"] != source:
+                    db.execute(
+                        "UPDATE docs SET source=? WHERE id=?",
+                        (source, old["id"])
+                    )
+                    move_count += 1
+                else:
+                    keep_count += 1
+                continue
+
+            item = next(
+                x for x in desired[key]
+                if x["source"] == source
+            )
+
+            cur = db.execute("""
+                INSERT INTO docs
+                (text,question,answer,source,digest,created)
+                VALUES(?,?,?,?,?,?)
+            """, (
+                item["text"],
+                item["question"],
+                item["answer"],
+                source,
+                key,
+                dt.datetime.now().isoformat(timespec="seconds")
+            ))
+            doc_id = cur.lastrowid
+
+            extract_edges(db, doc_id, item["text"])
+
+            match = re.search(
+                r"ibu\s*kota\s+(?:dari\s+)?(.+)",
+                item["question"],
+                re.I
+            )
+            if match and item["answer"]:
+                db.execute("""
+                    INSERT OR IGNORE INTO edges
+                    (subject,relation,object,doc_id)
+                    VALUES(?,?,?,?)
+                """, (
+                    match.group(1).strip().lower(),
+                    "ibu_kota",
+                    item["answer"],
+                    doc_id
+                ))
+
+            add_count += 1
+
+        # Manifest mencerminkan file yang benar-benar ada sekarang.
+        db.execute("DELETE FROM learn_manifest")
+        db.executemany("""
+            INSERT INTO learn_manifest(path,digest,updated)
+            VALUES(?,?,?)
+        """, [
+            (
+                path,
+                file_hash,
+                dt.datetime.now().isoformat(timespec="seconds")
+            )
+            for path, file_hash in sorted(files_data.items())
+        ])
+
+        if dry_run:
+            db.rollback()
+            print("MODE: PREVIEW - tidak ada perubahan disimpan")
+        else:
+            db.commit()
+
+        print("========== HASIL SINKRONISASI LEARN ==========")
+        print("File aktif:", len(files_data))
+        print("Dokumen unik dari file:", len(desired))
+        print("Dokumen baru:", add_count)
+        print("Source dipindahkan/diperbarui:", move_count)
+        print("Dokumen dipertahankan:", keep_count)
+        print("Dokumen learn yang akan/dihapus:", len(delete_ids))
+        print("Manifest aktif:", len(files_data))
+        print("Mode:", "PREVIEW" if dry_run else "APPLY")
+
+        if delete_ids:
+            print("\nID dokumen learn yang dihapus:")
+            print(", ".join(map(str, delete_ids)))
+
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+    return add_count
+
+
+
+# =========================================================
+# SMART ANSWER + CONTEXT
+# =========================================================
+
+

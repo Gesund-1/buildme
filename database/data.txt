@@ -1,0 +1,50 @@
+# Basis pengetahuan bebas.
+# Satu baris atau paragraf berisi pengetahuan.
+# Tidak perlu menuliskan variasi pertanyaan.
+
+Indonesia adalah negara kepulauan di Asia Tenggara. Indonesia memproklamasikan kemerdekaan pada 17 Agustus 1945. Proklamator kemerdekaan Indonesia adalah Soekarno dan Mohammad Hatta. Soekarno adalah presiden pertama Indonesia. Dasar negara Indonesia adalah Pancasila dan mata uangnya Rupiah. Jakarta merupakan ibu kota Indonesia saat ini; pemindahan ke Nusantara mengikuti ketentuan resmi pemerintah.
+Jepang adalah negara di Asia Timur. Ibu kota Jepang adalah Tokyo dan mata uangnya Yen.
+Malaysia adalah negara di Asia Tenggara. Ibu kotanya Kuala Lumpur dan mata uangnya Ringgit.
+Thailand adalah negara di Asia Tenggara dengan ibu kota Bangkok.
+Filipina adalah negara kepulauan di Asia Tenggara dengan ibu kota Manila.
+Vietnam adalah negara di Asia Tenggara dengan ibu kota Hanoi.
+Tiongkok atau China adalah negara di Asia Timur dengan ibu kota Beijing.
+Korea Selatan adalah negara di Asia Timur dengan ibu kota Seoul.
+India adalah negara di Asia Selatan dengan ibu kota New Delhi.
+Arab Saudi adalah negara di Timur Tengah dengan ibu kota Riyadh.
+Australia adalah negara sekaligus benua dengan ibu kota Canberra.
+Inggris adalah negara bagian dari Britania Raya dengan ibu kota London.
+Prancis adalah negara di Eropa Barat dengan ibu kota Paris.
+Jerman adalah negara di Eropa Tengah dengan ibu kota Berlin.
+Italia adalah negara di Eropa Selatan dengan ibu kota Roma.
+Belanda adalah negara di Eropa Barat dengan ibu kota Amsterdam.
+Rusia adalah negara lintas Eropa dan Asia dengan ibu kota Moskow.
+Amerika Serikat adalah negara di Amerika Utara dengan ibu kota Washington, D.C.
+Mesir adalah negara di Afrika Utara dengan ibu kota Kairo.
+Brasil adalah negara di Amerika Selatan dengan ibu kota Brasilia.
+Bandung adalah ibu kota Provinsi Jawa Barat. Semarang adalah ibu kota Provinsi Jawa Tengah. Surabaya adalah ibu kota Provinsi Jawa Timur. Denpasar adalah ibu kota Provinsi Bali. Medan adalah ibu kota Provinsi Sumatera Utara. Makassar adalah ibu kota Provinsi Sulawesi Selatan.
+
+Gunung Everest adalah gunung tertinggi di dunia dengan ketinggian sekitar 8.849 meter di atas permukaan laut.
+Puncak Jaya di Papua merupakan gunung tertinggi di Indonesia dengan ketinggian sekitar 4.884 meter.
+Greenland adalah pulau terbesar di dunia.
+Samudra Pasifik adalah samudra terluas dan terbesar di bumi.
+Asia adalah benua terbesar berdasarkan luas wilayah.
+
+Tata surya memiliki delapan planet. Jupiter adalah planet terbesar, sedangkan Merkurius adalah planet terkecil dan planet yang paling dekat dengan Matahari.
+Air memiliki rumus kimia H2O. Pada tekanan satu atmosfer, air mendidih pada suhu 100 derajat Celsius dan membeku pada suhu 0 derajat Celsius.
+Fotosintesis adalah proses tumbuhan membuat makanan dari air dan karbon dioksida dengan menggunakan energi cahaya. Proses fotosintesis menghasilkan oksigen dan membantu menyediakan makanan bagi tumbuhan serta menopang rantai makanan.
+Gravitasi adalah gaya tarik-menarik antara benda yang memiliki massa. Gravitasi bumi membuat benda jatuh ke permukaan dan menjaga manusia tetap berada di bumi.
+Satu tahun biasa memiliki 365 hari, sedangkan tahun kabisat memiliki 366 hari. Satu jam terdiri dari 60 menit atau 3.600 detik.
+
+CPU atau prosesor adalah komponen utama komputer yang menjalankan instruksi program dan mengolah data.
+RAM adalah memori sementara yang menyimpan data dan instruksi yang sedang digunakan perangkat. Data di RAM umumnya hilang ketika perangkat dimatikan.
+Internet adalah jaringan global yang menghubungkan komputer dan perangkat untuk bertukar data serta mengakses layanan informasi.
+Python adalah bahasa pemrograman tingkat tinggi yang sintaksnya relatif mudah dibaca dan digunakan untuk otomasi, aplikasi, analisis data, serta kecerdasan buatan.
+C++ atau CPP adalah bahasa pemrograman terkompilasi yang mendukung pemrograman prosedural dan berorientasi objek. C++ banyak digunakan untuk perangkat lunak berkinerja tinggi, game, sistem, dan aplikasi.
+Kecerdasan buatan atau artificial intelligence (AI) adalah bidang ilmu komputer yang mengembangkan sistem untuk melakukan tugas yang biasanya membutuhkan kemampuan manusia, seperti memahami bahasa, mengenali pola, membuat prediksi, dan membantu mengambil keputusan.
+Termux adalah aplikasi terminal dan lingkungan Linux untuk Android. Termux dapat menjalankan berbagai alat command line, Python, Node.js, dan compiler tanpa memerlukan akses root untuk banyak tugas.
+
+Rumus luas persegi adalah sisi dikali sisi. Rumus keliling persegi adalah empat kali panjang sisi.
+Rumus luas persegi panjang adalah panjang dikali lebar. Rumus keliling persegi panjang adalah dua kali jumlah panjang dan lebar.
+Rumus luas segitiga adalah setengah dikali alas dikali tinggi.
+Rumus luas lingkaran adalah pi dikali jari-jari dikali jari-jari. Rumus keliling lingkaran adalah dua dikali pi dikali jari-jari.
