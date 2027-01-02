@@ -1,0 +1,53 @@
+name: Build MNN Android ARM32
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/**"
+      - ".github/workflows/build-arm32.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout buildme
+        uses: actions/checkout@v4
+
+      - name: Checkout MNN
+        uses: actions/checkout@v4
+        with:
+          repository: alibaba/MNN
+          path: upstream/MNN
+          submodules: recursive
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build build-essential
+
+      - name: Install Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+          add-to-path: true
+
+      - name: Build ARMv7 libraries
+        run: |
+          chmod +x scripts/build_mnn.sh
+          scripts/build_mnn.sh "$GITHUB_WORKSPACE/upstream/MNN" "$GITHUB_WORKSPACE/out"
+
+      - name: Upload runtime libraries and headers
+        uses: actions/upload-artifact@v4
+        with:
+          name: sundai-mnn-android-armeabi-v7a
+          path: |
+            out/libs/
+            out/install/include/
+          if-no-files-found: error
+          retention-days: 14
